@@ -222,6 +222,37 @@ Eerder elders ingediend: bij een bezwaar- of beroepschrift telt de ontvangst bij
 
 Bevestigd zonder wijziging: zevendagenregel alleen voor bezwaar- en beroepschriften (6:9 lid 2); 6:11; 6:15 lid 3; Atw niet voor termijnen in jaren of van meer dan twaalf weken (art. 4); vijfjaarstermijn 45aa onderdeel a; 9.6 lid 4 (gegevens op aangiftewijze = verzoek). Interpretatie om te toetsen aan de interne werkinstructie: 'de dag waarop twee weken zijn verstreken na de dag van ontvangst' is gelezen als ontvangst + 14 dagen.
 
+#### Eerder verzoek en eerdere procedure (december 2026, regelset 2026.12-2)
+
+Onderdeel van vraag 2 (ontvangstdatum en termijnsignalering). Een OWR, verzoek om ambtshalve vermindering, aanvulling of brief die **na de reguliere vijfjaarsgrens** is ontvangen, wordt niet alleen op die grens getoetst. Eerst worden de juridische status van een eerder verzoek en de bedoeling van het nieuwe document vastgesteld (`bepaalEerder` in kern/feiten.js, regels in regels/eerdere-procedure.js). Daarmee worden twee kortsluitingen voorkomen:
+
+- eerder tijdig verzoek ⇒ nieuw document automatisch tijdig;
+- eerder verzoek afgehandeld ⇒ nieuw document automatisch te laat.
+
+Vragen A–H (alleen getoond als ze relevant zijn, altijd met 'Onbekend'): eerder verzoek; ontvangstdatum daarvan (vergeleken met de grens); status; dagtekening beschikking; latere bekendmaking; bezwaar tegen de beschikking (met uitspraak, gerechtelijke procedure en beroepstermijn); bedoeling van het nieuwe document; uitnodiging om werkelijk rendement door te geven (brief, reactiedatum, uitstel, grondslag). Zonder nieuw document na de grens staat de vraag naar een eerder verzoek op de oude plaats, na aanslag en bezwaar.
+
+| Situatie | Voorlopige conclusie | Regel |
+|---|---|---|
+| Eerder tijdig verzoek nog in behandeling | Mogelijke aanvulling op bestaand verzoek | EP-001 |
+| Afgewezen of gedeeltelijk toegewezen; document betwist beschikking binnen bezwaartermijn | Mogelijk tijdig bezwaar tegen beschikking | EP-010 |
+| Idem, na de bezwaartermijn | Postverzending (6:9), verschoonbaarheid (6:11) en indiening elders (6:15) onderzoeken; geen niet-ontvankelijkheid | EP-011 |
+| Binnen de bezwaartermijn ontvangen, bedoeling niet 'bezwaar' | Kwalificatie naar inhoud onderzoeken (6:5 / 4:6) | EP-012 |
+| Bezwaar tegen beschikking loopt | Mogelijke aanvulling op bestaand bezwaar | EP-020 |
+| Gerechtelijke procedure loopt | Samenhang met gerechtelijke procedure onderzoeken | EP-021 |
+| Uitspraak op bezwaar, beroepstermijn loopt | Mogelijk beroepschrift; doorzending onderzoeken | EP-022 |
+| Procedure definitief afgesloten | Mogelijk nieuw of herhaald verzoek buiten de grens; uitzonderingen onderzoeken | EP-030 |
+| Eerder verzoek zelf na de grens | Brengt het document niet binnen de termijn | EP-031 |
+| Volledig toegewezen | Onderzoeken welk aanvullend verzoek of geschil bestaat | EP-040 |
+| Ingetrokken | Rechtsgevolgen intrekking en nieuwe rechtsingang onderzoeken | EP-041 |
+| Onvoldoende informatie | Geen definitief oordeel; aanvullende dossiercontrole | EP-050 |
+| Uitnodiging OWR aanwezig | Bijzondere box 3-route onderzoeken — **vaktechnische validatie vereist** | EP-060 |
+
+Termijnberekening bezwaar tegen de beschikking: zes weken (art. 6:7 Awb), aanvang de dag na dagtekening van de beschikking, of na de latere bekendmaking (art. 22j onderdeel a AWR, letterlijk gelezen 07-12-2026), verlengd volgens de Algemene termijnenwet; zevendagenregel bij post (6:9 lid 2); eerdere indiening elders (6:15). Beroepstermijn na uitspraak: art. 6:7 Awb en art. 26c AWR. De vijfjaarstermijn (art. 45aa onderdeel a URIB) blijft hiervan gescheiden.
+
+Algemeen in deze fase: de motor geeft **nooit een definitieve afwijzing of niet-ontvankelijkverklaring**. Elke uitkomst 'vermindering formeel niet mogelijk' of 'niet-ontvankelijk' krijgt de markering *Voorlopig oordeel*. Kanaal 'Onbekend' is toegevoegd (vraag 2.2).
+
+Nog vaktechnisch te valideren: de behandelroute na een uitnodiging (EP-060); de rechtsgevolgen van intrekking van een verzoek voor de termijn (EP-041); of een eerder tijdig verzoek dat nog loopt een na de grens ontvangen aanvulling volledig dekt (EP-001).
+
 ### 4.8 Verwachte uitkomst testcasussen
 
 | # | Casus | Verwachte uitkomst |
@@ -354,6 +385,7 @@ Gewone scripts met `defer`, geen modules en geen buildstap. Zo blijft alles werk
 | `bronnen/bronnen.js` | Centrale bronnenlijst met verificatiestatus |
 | `regels/algemeen.js` | ALG-regels |
 | `regels/document.js` | DOC-regels per documentsoort (§4.7) |
+| `regels/eerdere-procedure.js` | EP-regels: eerder verzoek en eerdere procedure (§4.7) |
 | `regels/blok-*.js` | F17-, F21-, F23- en F26-regels plus vraag A van de OWR per blok |
 | `2017/jaar.js` … `2026/jaar.js` | Jaarparameters en eventuele jaarspecifieke regels |
 | `ui/vragen.js` | Vraagdefinities en zichtbaarheid (stap voor stap) |

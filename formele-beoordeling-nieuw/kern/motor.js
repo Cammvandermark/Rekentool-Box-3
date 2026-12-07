@@ -18,7 +18,7 @@
 //     reproduceerbaar is.
 
 (function (FB) {
-  const REGELSET_VERSIE = "2026.12-1";
+  const REGELSET_VERSIE = "2026.12-2";
   const ASSEN = ["procedure", "ontvankelijkheid", "inhoudelijk", "vermindering", "toegang"];
   const regels = [];
   const jaren = new Map();
@@ -195,7 +195,13 @@
       r.assen.vermindering = "ONZEKER";
       r.assenBron.vermindering = "invoer";
     }
-    r.definitief = !onvolledig && !r.markeringen.has("JURIDISCHE_CONTROLE_VEREIST");
+    // In deze fase nooit een definitieve afwijzing of niet-ontvankelijkverklaring:
+    // de behandelaar stelt die vast na controle van uitzonderingen en eerdere procedures.
+    if (r.assen.vermindering === "VERMINDERING_FORMEEL_NIET_MOGELIJK" || r.assen.ontvankelijkheid === "NEE") {
+      r.markeringen.add("VOORLOPIG_OORDEEL");
+      r.signalen.push({ niveau: "let-op", regel: "fase", tekst: "Voorlopig oordeel: de tool geeft in deze fase geen definitieve afwijzing of niet-ontvankelijkverklaring. Controleer uitzonderingen en eerdere procedures voordat u beslist." });
+    }
+    r.definitief = !onvolledig && !r.markeringen.has("JURIDISCHE_CONTROLE_VEREIST") && !r.markeringen.has("VOORLOPIG_OORDEEL");
     r.markeringen = [...r.markeringen];
     r.owr = FB.owr ? FB.owr.beoordeel(ctx, r) : null;
     r.conclusie = conclusie(r);

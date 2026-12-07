@@ -38,6 +38,9 @@
       if (a.av?.tijdig === true) {
         return { antwoord: "ja", tekst: `Ja. De aanslag stond op 24 december 2021 nog niet vast en er ligt een tijdig verzoek om ambtshalve vermindering (${fmt(a.av.verzoek.datum)}).`, bronnen: ["bd-faq-owr", "wrb3-6a"] };
       }
+      if (a.av?.doorEerdereProcedure) {
+        return { antwoord: "onzeker", tekst: "Hangt af van de eerdere procedure over dit jaar (zie het beslispad); de kwalificatie is voorlopig.", bronnen: ["bd-faq-owr", "wib-9.6"] };
+      }
       if (a.av && (a.av.tijdig === false || (a.av.verstreken && !a.av.heeftVerzoek))) {
         return { antwoord: "nee", tekst: `Nee. Voor 2017–2020 alleen bij tijdig bezwaar of een verzoek om ambtshalve vermindering uiterlijk ${fmt(a.av.einde)}; die termijn is verstreken.`, bronnen: ["bd-faq-owr", "mvt-36706-3.2"] };
       }

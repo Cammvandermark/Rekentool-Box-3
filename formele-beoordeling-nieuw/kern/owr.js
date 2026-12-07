@@ -15,6 +15,7 @@
     BEZWAAR_IN_BEHANDELING: "In de lopende bezwaarprocedure (heroverweging, art. 7:11 Awb).",
     BEROEP_MOGELIJK: "Via beroep bij de rechtbank, zolang de beroepstermijn loopt.",
     BEROEP_IN_BEHANDELING: "In de gerechtelijke procedure; niet als zelfstandig verzoek naast die procedure.",
+    BEZWAAR_BESCHIKKING: "In (een bezwaar tegen) de beschikking op het eerdere verzoek om ambtshalve vermindering; de kwalificatie is voorlopig.",
     AMBTSHALVE_BEOORDELING: "Als verzoek om ambtshalve vermindering (art. 9.6 Wet IB 2001), af te doen bij voor bezwaar vatbare beschikking.",
     GEEN_OPEN_PROCEDURE: "Geen: er ligt geen verzoek en de aanslag staat vast.",
     ONZEKER: "Nog niet vast te stellen: hangt af van een juridisch oordeel (zie markeringen).",
@@ -76,12 +77,13 @@
       return { antwoord: "ja", tekst: `Ja: ${vorm} in de aanslagregeling. Bezwaar is niet vereist.${voetnoot}`, bronnen };
     }
     if (a.onherroepelijkNu === "ja") {
+      if (a.av?.doorEerdereProcedure) return { antwoord: "onzeker", tekst: "Hangt af van de eerdere procedure over dit jaar (zie het beslispad); de kwalificatie is voorlopig.", bronnen: ["wib-9.6"] };
       if (a.av?.tijdig === true) return { antwoord: "ja", tekst: `Ja: ${vorm}, aangemerkt als verzoek om ambtshalve vermindering, binnen de vijfjaarstermijn (tot en met ${fmt(a.av.einde)}).${voetnoot}`, bronnen: [...bronnen, "wib-9.6"] };
       if (a.av?.tijdig === false || (a.av?.verstreken && !a.av.heeftVerzoek)) return { antwoord: "nee", tekst: `Nee: de vijfjaarstermijn voor ambtshalve vermindering eindigde op ${fmt(a.av.einde)}.`, bronnen: ["wib-9.6", "mvt-36706-3.2"] };
       if (a.av && !a.av.heeftVerzoek) return { antwoord: "ja", tekst: `Ja, als verzoek om ambtshalve vermindering, uiterlijk ${fmt(a.av.einde)}.${voetnoot}`, bronnen: [...bronnen, "wib-9.6"] };
       return { antwoord: "onzeker", tekst: "Hangt af van de ontvangstdatum van het verzoek." };
     }
-    if (["BEZWAAR_MOGELIJK", "BEZWAAR_IN_BEHANDELING", "BEROEP_MOGELIJK", "BEROEP_IN_BEHANDELING"].includes(r.assen.procedure)) {
+    if (["BEZWAAR_MOGELIJK", "BEZWAAR_IN_BEHANDELING", "BEZWAAR_BESCHIKKING", "BEROEP_MOGELIJK", "BEROEP_IN_BEHANDELING"].includes(r.assen.procedure)) {
       return { antwoord: "ja", tekst: `Ja: ${vorm} binnen de lopende procedure.${voetnoot}`, bronnen };
     }
     if (r.assen.procedure === "ONZEKER" && r.assen.vermindering === "MOGELIJK") {

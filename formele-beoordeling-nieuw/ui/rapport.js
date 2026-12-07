@@ -86,7 +86,20 @@
     } else {
       proc.push(rij("Ontvangen document", d?.soort ? "geen" : "onbekend", "FEIT"));
     }
-    if (FB.feiten.keuze(f, "eerderVerzoek") === "ja") proc.push(rij("Eerder verzoek om ambtshalve vermindering", esc(fmt(f.eerderVerzoekDatum)), "FEIT"));
+    const e = a.eerder;
+    if (e?.vraag && e.gemeld !== "nvt") {
+      const STATUS = { behandeling: "nog in behandeling", toegewezen: "volledig toegewezen", deels: "gedeeltelijk toegewezen", afgewezen: "afgewezen", ingetrokken: "ingetrokken", onbekend: "status onbekend" };
+      proc.push(rij("Eerder verzoek om ambtshalve vermindering", e.gemeld === "ja" ? `ja, ontvangen ${esc(fmt(e.datum))}${e.tijdig === true ? " (binnen de vijfjaarsgrens)" : e.tijdig === false ? " (na de vijfjaarsgrens)" : ""}; ${esc(STATUS[e.status] || "")}` : e.gemeld === "nee" ? "nee" : "onbekend", "FEIT"));
+      const b = e.beschikking;
+      if (b) {
+        proc.push(rij("Beschikking op eerder verzoek", `dagtekening ${esc(fmt(b.dagtekening))}${b.startBron === "bekendmaking" ? `, bekendgemaakt ${esc(fmt(b.start))}` : ""}`, "FEIT"));
+        if (b.termijn) proc.push(rij("Einde bezwaartermijn beschikking", `${esc(fmt(b.termijn.einde))}${b.termijn.verschoven ? " (Algemene termijnenwet)" : ""}`, "BEREKEND"));
+        proc.push(rij("Bezwaar tegen beschikking", keuzeTekst(f, "beschikkingBezwaar", { nee: "nee", loopt: "loopt", uitspraak: `uitspraak ${fmt(e.uitspraak)}` }) + (e.beroepTermijn ? `; beroepstermijn t/m ${esc(fmt(e.beroepTermijn.einde))}, ${keuzeTekst(f, "beschikkingBeroep", { loopt: "gerechtelijke procedure loopt", afgerond: "gerechtelijke procedure afgerond", nee: "geen beroep" })}` : ""), "FEIT"));
+      }
+      if (e.context && e.doel !== "nvt") proc.push(rij("Bedoeling nieuw document", keuzeTekst(f, "nieuwDoel", { "aanvullen-verzoek": "aanvullen lopend verzoek", beschikking: "opkomen tegen beschikking", "aanvullen-bezwaar": "aanvullen lopend bezwaar", "aanvullen-rechter": "aanvullen gerechtelijke procedure", opnieuw: "opnieuw verzoeken", uitnodiging: "reactie op uitnodiging", anders: "anders" }), "VERKLARING"));
+      if (e.uitnodiging?.gemeld === "ja") proc.push(rij("Uitnodiging werkelijk rendement", `brief ${esc(fmt(e.uitnodiging.datum))}, reactie uiterlijk ${esc(fmt(e.uitnodiging.reactieEinde))}`, "FEIT"));
+      if (e.route) proc.push(rij("Voorlopige kwalificatie", esc(U.EERDER_ROUTE[e.route]), "CONCLUSIE"));
+    }
     delen.push(`<h2>4. Procedureverloop</h2><table>${proc.join("")}</table>`);
 
     // 5. Ontvankelijkheid

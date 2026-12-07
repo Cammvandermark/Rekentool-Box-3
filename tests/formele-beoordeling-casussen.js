@@ -16,13 +16,13 @@
     {
       id: "casus-1",
       titel: "Casus 1 — 2018, geen bezwaar, onherroepelijk vóór Kerstarrest, OWR 2026",
-      feiten: { ...basis, jaar: "2018", aanslag: "definitief", dagtekening: "2019-06-14", uitreikingLater: "nee", bezwaar: "nee", documentsoort: "owr", kanaal: "digitaal", eldersIngediend: "nee", aanvulling: "nee", stukOntvangst: "2026-11-10", eerderVerzoek: "nee" },
-      verwacht: { procedure: "AMBTSHALVE_BEOORDELING", vermindering: "VERMINDERING_FORMEEL_NIET_MOGELIJK", inhoudelijk: "ALLEEN_INFORMATIEF", toegang: "GEEN_TOEGANG_RECHTSHERSTEL", owrA: "nee", regels: ["F17-001", "ALG-031"], definitief: true },
+      feiten: { ...basis, jaar: "2018", aanslag: "definitief", dagtekening: "2019-06-14", uitreikingLater: "nee", bezwaar: "nee", documentsoort: "owr", kanaal: "digitaal", eldersIngediend: "nee", aanvulling: "nee", stukOntvangst: "2026-11-10", eerderVerzoek: "nee", uitnodiging: "nee" },
+      verwacht: { procedure: "AMBTSHALVE_BEOORDELING", vermindering: "VERMINDERING_FORMEEL_NIET_MOGELIJK", inhoudelijk: "ALLEEN_INFORMATIEF", toegang: "GEEN_TOEGANG_RECHTSHERSTEL", owrA: "nee", regels: ["F17-001", "ALG-031"], markeringen: ["VOORLOPIG_OORDEEL"], definitief: false },
     },
     {
       id: "casus-2",
       titel: "Casus 2 — 2020, aanslag nov 2021, tijdig bezwaar, stand bezwaar onbekend",
-      feiten: { ...basis, jaar: "2020", aanslag: "definitief", dagtekening: "2021-11-05", uitreikingLater: "nee", bezwaar: "ja", bezwaarOntvangst: "2021-12-01", massaalBezwaar: "nee", bezwaarAfloop: "?", documentsoort: "owr", kanaal: "digitaal", eldersIngediend: "nee", aanvulling: "nee", stukOntvangst: "2026-11-02", eerderVerzoek: "nee" },
+      feiten: { ...basis, jaar: "2020", aanslag: "definitief", dagtekening: "2021-11-05", uitreikingLater: "nee", bezwaar: "ja", bezwaarOntvangst: "2021-12-01", massaalBezwaar: "nee", bezwaarAfloop: "?", documentsoort: "owr", kanaal: "digitaal", eldersIngediend: "nee", aanvulling: "nee", stukOntvangst: "2026-11-02", eerderVerzoek: "nee", uitnodiging: "nee" },
       verwacht: { procedure: "ONBEKEND", toegang: "TOEGANG_RECHTSHERSTEL", markeringen: ["AANVULLENDE_INFORMATIE_NODIG"], regels: ["F17-002"], definitief: false },
     },
     {
@@ -109,7 +109,7 @@
     {
       id: "grens-2020-tijdig-verzoek",
       titel: "Grens — 2020, niet onherroepelijk op 24-12-2021, tijdig verzoek in 2025, OWR 2026",
-      feiten: { ...basis, jaar: "2020", aanslag: "definitief", dagtekening: "2021-11-26", uitreikingLater: "nee", bezwaar: "nee", documentsoort: "owr", kanaal: "digitaal", eldersIngediend: "nee", aanvulling: "nee", stukOntvangst: "2026-09-01", eerderVerzoek: "ja", eerderVerzoekDatum: "2025-12-15", eerderVerzoekBeslist: "nee" },
+      feiten: { ...basis, jaar: "2020", aanslag: "definitief", dagtekening: "2021-11-26", uitreikingLater: "nee", bezwaar: "nee", documentsoort: "owr", kanaal: "digitaal", eldersIngediend: "nee", aanvulling: "nee", stukOntvangst: "2026-09-01", eerderVerzoek: "ja", eerderVerzoekDatum: "2025-12-15", eerderVerzoekStatus: "behandeling", nieuwDoel: "aanvullen-verzoek", uitnodiging: "nee" },
       verwacht: { procedure: "AMBTSHALVE_BEOORDELING", vermindering: "MOGELIJK", toegang: "TOEGANG_RECHTSHERSTEL", owrA: "ja" },
     },
     {
@@ -133,13 +133,13 @@
     {
       id: "grens-av-1-1",
       titel: "Grens — 2021, verzoek op 04-01-2027: te laat",
-      feiten: { ...basis, peildatum: "2027-01-05", jaar: "2021", aanslag: "definitief", dagtekening: "2023-03-10", uitreikingLater: "nee", bezwaar: "nee", documentsoort: "ambtshalve-vermindering", kanaal: "digitaal", eldersIngediend: "nee", aanvulling: "nee", stukOntvangst: "2027-01-04", eerderVerzoek: "nee" },
+      feiten: { ...basis, peildatum: "2027-01-05", jaar: "2021", aanslag: "definitief", dagtekening: "2023-03-10", uitreikingLater: "nee", bezwaar: "nee", documentsoort: "ambtshalve-vermindering", kanaal: "digitaal", eldersIngediend: "nee", aanvulling: "nee", stukOntvangst: "2027-01-04", eerderVerzoek: "nee", uitnodiging: "nee" },
       verwacht: { procedure: "AMBTSHALVE_BEOORDELING", vermindering: "VERMINDERING_FORMEEL_NIET_MOGELIJK", regels: ["ALG-031"] },
     },
     {
       id: "grens-av-atw",
       titel: "Grens — 2017, verzoek op maandag 02-01-2023: te laat (31-12-2022 was een zaterdag, maar de Algemene termijnenwet geldt niet voor termijnen in jaren)",
-      feiten: { ...basis, peildatum: "2023-01-10", jaar: "2017", aanslag: "definitief", dagtekening: "2018-05-04", uitreikingLater: "nee", bezwaar: "ja", bezwaarOntvangst: "2018-05-20", massaalBezwaar: "ja", bezwaarAfloop: "uitspraak", uitspraakDatum: "2022-02-04", beroep: "nee", documentsoort: "ambtshalve-vermindering", kanaal: "digitaal", eldersIngediend: "nee", aanvulling: "nee", stukOntvangst: "2023-01-02", eerderVerzoek: "nee" },
+      feiten: { ...basis, peildatum: "2023-01-10", jaar: "2017", aanslag: "definitief", dagtekening: "2018-05-04", uitreikingLater: "nee", bezwaar: "ja", bezwaarOntvangst: "2018-05-20", massaalBezwaar: "ja", bezwaarAfloop: "uitspraak", uitspraakDatum: "2022-02-04", beroep: "nee", documentsoort: "ambtshalve-vermindering", kanaal: "digitaal", eldersIngediend: "nee", aanvulling: "nee", stukOntvangst: "2023-01-02", eerderVerzoek: "nee", uitnodiging: "nee" },
       verwacht: { procedure: "AMBTSHALVE_BEOORDELING", vermindering: "VERMINDERING_FORMEEL_NIET_MOGELIJK", nietMarkeringen: ["JURIDISCHE_CONTROLE_VEREIST"], regels: ["ALG-031", "F17-004"], toegang: "TOEGANG_RECHTSHERSTEL" },
     },
     {

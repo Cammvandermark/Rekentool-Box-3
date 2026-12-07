@@ -233,6 +233,208 @@
     eq("eerder verzoek: eerdere indiening onderzoeken", FB.feiten.afleiden(eerder.feiten).termijnoordeel.code, "EERDERE_INDIENING");
   });
 
+  // ── Eerder verzoek en eerdere procedure (T01–T12, belastingjaar 2020) ──────────
+  // Fictief dossier: definitieve aanslag 2020, geen bezwaar, onherroepelijk; reguliere
+  // vijfjaarsgrens 31-12-2025. Gesimuleerde beoordelingsdatum 07-12-2026.
+  const T = { peildatum: "2026-12-07", jaar: "2020", belastingplicht: "binnenlands", aanslag: "definitief", dagtekening: "2021-11-26", uitreikingLater: "nee", bezwaar: "nee", documentsoort: "owr", kanaal: "digitaal", eldersIngediend: "nee", aanvulling: "nee", eerderVerzoek: "ja", eerderVerzoekDatum: "2025-12-15", uitnodiging: "nee" };
+  const afgewezen = { ...T, eerderVerzoekStatus: "afgewezen", beschikkingDagtekening: "2026-02-10", beschikkingLater: "nee" };
+  const ep = (f) => {
+    const r = FB.motor.beoordeel(f);
+    return { r, a: r.afgeleid, route: r.afgeleid.eerder.route, regels: r.toegepast.map((t) => t.regel.rule_id), code: r.afgeleid.termijnoordeel.code };
+  };
+  const geenAfwijzing = (eq, label, x) => {
+    eq(`${label}: geen ALG-031`, x.regels.includes("ALG-031"), false);
+    eq(`${label}: geen definitieve uitkomst`, x.r.definitief, false);
+  };
+
+  test("T01 — eerder tijdig verzoek nog in behandeling: mogelijke aanvulling", (eq) => {
+    const x = ep({ ...T, eerderVerzoekStatus: "behandeling", nieuwDoel: "aanvullen-verzoek", stukOntvangst: "2026-09-10" });
+    eq("route", x.route, "AANVULLING_VERZOEK");
+    eq("regel EP-001", x.regels.includes("EP-001"), true);
+    eq("termijn via eerder verzoek", x.a.av.tijdig, true);
+    eq("termijnoordeel", x.code, "EERDERE_INDIENING");
+    eq("voorlopig", x.r.markeringen.includes("VOORLOPIG_OORDEEL"), true);
+    eq("niet definitief", x.r.definitief, false);
+  });
+
+  test("T02 — afgewezen 10-02-2026, OWR 05-03-2026 betwist beschikking: mogelijk tijdig bezwaar", (eq) => {
+    const x = ep({ ...afgewezen, beschikkingBezwaar: "nee", nieuwDoel: "beschikking", stukOntvangst: "2026-03-05" });
+    eq("einde bezwaartermijn", x.a.eerder.beschikking.termijn.einde, "2026-03-24");
+    eq("route", x.route, "BEZWAAR_TIJDIG");
+    eq("regel EP-010", x.regels.includes("EP-010"), true);
+    eq("procedure", x.r.assen.procedure, "BEZWAAR_BESCHIKKING");
+    eq("termijnoordeel", x.code, "EERDERE_PROCEDURE");
+    geenAfwijzing(eq, "T02", x);
+  });
+
+  test("T03 — OWR op de laatste dag (24-03-2026): mogelijk tijdig bezwaar", (eq) => {
+    const x = ep({ ...afgewezen, beschikkingBezwaar: "nee", nieuwDoel: "beschikking", stukOntvangst: "2026-03-24" });
+    eq("route", x.route, "BEZWAAR_TIJDIG");
+    eq("laatste dag", x.a.eerder.bezwaarTijdigheid.laatsteDag, true);
+    eq("stap noemt laatste dag", x.r.pad.some((p) => p.regel === "EP-010" && p.tekst.includes("laatste dag")), true);
+  });
+
+  test("T04 — OWR 25-03-2026: termijnoverschrijding, uitzonderingen onderzoeken", (eq) => {
+    const x = ep({ ...afgewezen, beschikkingBezwaar: "nee", nieuwDoel: "beschikking", stukOntvangst: "2026-03-25" });
+    eq("route", x.route, "BEZWAAR_TE_LAAT");
+    eq("regel EP-011", x.regels.includes("EP-011"), true);
+    eq("ontvankelijkheid niet vastgesteld", x.r.assen.ontvankelijkheid, "ONZEKER");
+    eq("geen niet-ontvankelijkheid", x.r.assen.ontvankelijkheid === "NEE", false);
+    eq("juridische controle", x.r.markeringen.includes("JURIDISCHE_CONTROLE_VEREIST"), true);
+    eq("stap noemt 6:9, 6:11 en 6:15", ["6:9", "6:11", "6:15"].every((art) => x.r.pad.find((p) => p.regel === "EP-011").tekst.includes(art)), true);
+    geenAfwijzing(eq, "T04", x);
+  });
+
+  test("T05 — bezwaar tegen beschikking loopt: mogelijke aanvulling op bezwaar", (eq) => {
+    const x = ep({ ...afgewezen, beschikkingBezwaar: "loopt", nieuwDoel: "aanvullen-bezwaar", stukOntvangst: "2026-09-01" });
+    eq("route", x.route, "AANVULLING_BEZWAAR");
+    eq("regel EP-020", x.regels.includes("EP-020"), true);
+    eq("procedure", x.r.assen.procedure, "BEZWAAR_BESCHIKKING");
+    geenAfwijzing(eq, "T05", x);
+  });
+
+  test("T06 — procedure definitief afgesloten, nieuw verzoek: mogelijk herhaald verzoek buiten grens", (eq) => {
+    const x = ep({ ...afgewezen, documentsoort: "ambtshalve-vermindering", beschikkingBezwaar: "nee", nieuwDoel: "opnieuw", stukOntvangst: "2026-09-01" });
+    eq("procedure afgesloten", x.a.eerder.afgesloten, true);
+    eq("route", x.route, "HERHAALD_VERZOEK");
+    eq("regel EP-030", x.regels.includes("EP-030"), true);
+    eq("termijnoverschrijding gesignaleerd", x.code, "BUITEN_GRENS");
+    eq("voorlopig, niet definitief", x.r.definitief, false);
+    eq("markering voorlopig", x.r.markeringen.includes("VOORLOPIG_OORDEEL"), true);
+  });
+
+  test("T07 — eerder verzoek volledig toegewezen: aanvullende bedoeling onderzoeken", (eq) => {
+    const x = ep({ ...T, eerderVerzoekStatus: "toegewezen", nieuwDoel: "anders", stukOntvangst: "2026-09-01" });
+    eq("route", x.route, "ONDERZOEK_TOEGEWEZEN");
+    eq("regel EP-040", x.regels.includes("EP-040"), true);
+    geenAfwijzing(eq, "T07", x);
+  });
+
+  test("T08 — eerder verzoek ingetrokken: gevolgen intrekking en nieuwe rechtsingang onderzoeken", (eq) => {
+    const x = ep({ ...T, eerderVerzoekStatus: "ingetrokken", nieuwDoel: "anders", stukOntvangst: "2026-09-01" });
+    eq("route", x.route, "ONDERZOEK_INGETROKKEN");
+    eq("regel EP-041", x.regels.includes("EP-041"), true);
+    geenAfwijzing(eq, "T08", x);
+  });
+
+  test("T09 — eerder verzoek en status onbekend: onvoldoende gegevens", (eq) => {
+    const x = ep({ ...T, eerderVerzoek: "?", eerderVerzoekDatum: undefined, nieuwDoel: "?", stukOntvangst: "2026-09-01" });
+    eq("route", x.route, "ONVOLDOENDE");
+    eq("regel EP-050", x.regels.includes("EP-050"), true);
+    eq("aanvullende informatie", x.r.markeringen.includes("AANVULLENDE_INFORMATIE_NODIG"), true);
+    eq("ontbreekt: eerder verzoek", x.r.ontbreekt.some((o) => o.id === "eerderVerzoek"), true);
+    geenAfwijzing(eq, "T09", x);
+  });
+
+  test("T10 — geen eerder verzoek: grens verstreken, uitzonderingen onderzoeken (voorlopig)", (eq) => {
+    const x = ep({ ...T, eerderVerzoek: "nee", eerderVerzoekDatum: undefined, stukOntvangst: "2026-09-01" });
+    eq("geen route", x.route, null);
+    eq("termijnoordeel", x.code, "BUITEN_GRENS");
+    eq("label", FB.uitkomsten.TERMIJN[x.code].label, "Ontvangstdatum buiten reguliere vijfjaarsgrens; uitzonderingen onderzoeken");
+    eq("ALG-031 voorlopig", x.regels.includes("ALG-031"), true);
+    eq("niet definitief", x.r.definitief, false);
+    eq("markering voorlopig", x.r.markeringen.includes("VOORLOPIG_OORDEEL"), true);
+  });
+
+  test("T11 — afgewezen, OWR na latere uitnodiging: bijzondere route onderzoeken", (eq) => {
+    const x = ep({ ...afgewezen, beschikkingBezwaar: "nee", nieuwDoel: "uitnodiging", uitnodiging: "ja", uitnodigingDatum: "2026-06-15", uitnodigingUiterste: "2026-08-31", uitnodigingUitstel: "nee", stukOntvangst: "2026-08-20" });
+    eq("route", x.route, "UITNODIGING");
+    eq("regel EP-060", x.regels.includes("EP-060"), true);
+    eq("binnen reactiedatum brief", x.a.eerder.uitnodiging.binnen, true);
+    eq("vaktechnische validatie", x.r.markeringen.includes("VAKTECHNISCHE_VALIDATIE"), true);
+    eq("termijnoordeel", x.code, "UITNODIGING");
+    geenAfwijzing(eq, "T11", x);
+  });
+
+  test("T12 — gedeeltelijk toegewezen 10-02-2026, OWR 05-03-2026 betwist beschikking: mogelijk tijdig bezwaar", (eq) => {
+    const x = ep({ ...afgewezen, eerderVerzoekStatus: "deels", beschikkingBezwaar: "nee", nieuwDoel: "beschikking", stukOntvangst: "2026-03-05" });
+    eq("route", x.route, "BEZWAAR_TIJDIG");
+    eq("regel EP-010", x.regels.includes("EP-010"), true);
+    geenAfwijzing(eq, "T12", x);
+  });
+
+  test("Termijncontrole beschikking: bekendmaking, post, Atw, doorzending", (eq) => {
+    const basis = { ...afgewezen, beschikkingBezwaar: "nee", nieuwDoel: "beschikking" };
+    const later = ep({ ...basis, beschikkingLater: "ja", beschikkingBekendmaking: "2026-02-17", stukOntvangst: "2026-03-25" });
+    eq("latere bekendmaking: einde 31-03-2026", later.a.eerder.beschikking.termijn.einde, "2026-03-31");
+    eq("latere bekendmaking: tijdig", later.route, "BEZWAAR_TIJDIG");
+    const post = ep({ ...basis, kanaal: "post", verzendStatus: "datum", verzendDatum: "2026-03-23", verzendAantoonbaar: "ja", stukOntvangst: "2026-03-27" });
+    eq("per post vóór einde verzonden: tijdig", post.route, "BEZWAAR_TIJDIG");
+    eq("zevendagenregel toegepast", post.a.eerder.bezwaarTijdigheid.viaPost, true);
+    const digitaal = ep({ ...basis, stukOntvangst: "2026-03-27" });
+    eq("digitaal na einde: te laat", digitaal.route, "BEZWAAR_TE_LAAT");
+    const atw = ep({ ...basis, beschikkingDagtekening: "2026-02-14", stukOntvangst: "2026-03-30" });
+    eq("Atw: einde op zaterdag verschoven naar maandag", atw.a.eerder.beschikking.termijn.einde, "2026-03-30");
+    eq("Atw: tijdig", atw.route, "BEZWAAR_TIJDIG");
+    const elders = ep({ ...basis, eldersIngediend: "ja", eldersDatum: "2026-03-20", stukOntvangst: "2026-03-27" });
+    eq("eerder elders ingediend (6:15): tijdig", elders.route, "BEZWAAR_TIJDIG");
+    const onbekendePost = ep({ ...basis, kanaal: "post", verzendStatus: "?", stukOntvangst: "2026-03-27" });
+    eq("verzenddatum onbekend: onvoldoende, geen oordeel", onbekendePost.route, "ONVOLDOENDE");
+    const onbekendeBekendmaking = ep({ ...basis, beschikkingLater: "?", stukOntvangst: "2026-03-05" });
+    eq("bekendmaking onbekend: aanname vastgelegd", onbekendeBekendmaking.r.aannames.some((x) => x.tekst.includes("beschikking op de dagtekening")), true);
+    const binnenAnders = ep({ ...basis, nieuwDoel: "opnieuw", stukOntvangst: "2026-03-05" });
+    eq("binnen termijn, doel 'opnieuw': kwalificatie onderzoeken", binnenAnders.route, "MOGELIJK_BEZWAAR");
+  });
+
+  test("Uitspraak op bezwaar tegen beschikking: gerechtelijke procedure en beroepstermijn", (eq) => {
+    const basis = { ...afgewezen, beschikkingBezwaar: "uitspraak", beschikkingUitspraak: "2026-07-20", nieuwDoel: "anders" };
+    eq("beroep loopt", ep({ ...basis, beschikkingBeroep: "loopt", stukOntvangst: "2026-09-01" }).route, "GERECHTELIJK");
+    const termijn = ep({ ...basis, beschikkingBeroep: "nee", stukOntvangst: "2026-08-25" });
+    eq("einde beroepstermijn", termijn.a.eerder.beroepTermijn.einde, "2026-08-31");
+    eq("binnen beroepstermijn", termijn.route, "BEROEP_MOGELIJK");
+    eq("na beroepstermijn: afgesloten", ep({ ...basis, beschikkingBeroep: "nee", stukOntvangst: "2026-09-10" }).route, "HERHAALD_VERZOEK");
+    eq("procedure afgerond", ep({ ...basis, beschikkingBeroep: "afgerond", stukOntvangst: "2026-09-10" }).route, "HERHAALD_VERZOEK");
+    eq("beroep onbekend", ep({ ...basis, beschikkingBeroep: "?", stukOntvangst: "2026-09-10" }).route, "ONVOLDOENDE");
+  });
+
+  test("E04 (P0) — eerdere indiening onbekend leidt niet tot afwijzing", (eq) => {
+    const owr = ep({ peildatum: "2026-12-07", jaar: "2018", belastingplicht: "binnenlands", documentsoort: "owr", stukOntvangst: "2026-12-07", kanaal: "digitaal", eldersIngediend: "nee", aanvulling: "nee", aanslag: "definitief", dagtekening: "2019-06-14", uitreikingLater: "nee", bezwaar: "nee", eerderVerzoek: "?", nieuwDoel: "?", uitnodiging: "nee" });
+    eq("route onvoldoende", owr.route, "ONVOLDOENDE");
+    eq("geen afwijzing", owr.r.assen.vermindering === "VERMINDERING_FORMEEL_NIET_MOGELIJK" && owr.regels.includes("ALG-031"), false);
+    eq("aanvullende informatie", owr.r.markeringen.includes("AANVULLENDE_INFORMATIE_NODIG"), true);
+    // Zonder nieuw document: 'onbekend' is geen 'geen verzoek'.
+    const geen = ep({ peildatum: "2026-12-07", jaar: "2019", belastingplicht: "binnenlands", documentsoort: "geen", aanslag: "definitief", dagtekening: "2020-06-14", uitreikingLater: "nee", bezwaar: "nee", eerderVerzoek: "?" });
+    eq("geen document: geen 'geen open procedure'", geen.regels.includes("ALG-032"), false);
+    eq("geen document: niet definitief", geen.r.definitief, false);
+  });
+
+  test("Geen definitieve afwijzing of niet-ontvankelijkverklaring in deze fase", (eq) => {
+    for (const casus of FB.testcasussen) {
+      const r = FB.motor.beoordeel(casus.feiten);
+      if (r.assen.vermindering === "VERMINDERING_FORMEEL_NIET_MOGELIJK" || r.assen.ontvankelijkheid === "NEE") eq(`${casus.id}: niet definitief`, r.definitief, false);
+    }
+  });
+
+  test("Vragen eerder verzoek: plaats, volgorde, Onbekend en opschonen", (eq) => {
+    const zicht = (f) => FB.vragen.zichtbareVragen(f, FB.feiten.afleiden(f));
+    const naGrens = { jaar: "2020", belastingplicht: "binnenlands", documentsoort: "owr", stukOntvangst: "2026-09-01", kanaal: "digitaal", eldersIngediend: "nee", aanvulling: "nee" };
+    eq("na de grens: direct na vraag 2.5", zicht(naGrens).volgende.id, "eerderVerzoek");
+    eq("groep", zicht(naGrens).volgende.groep, "Eerder verzoek en procedure");
+    eq("ja: datum", zicht({ ...naGrens, eerderVerzoek: "ja" }).volgende.id, "eerderVerzoekDatum");
+    eq("nee: uitnodiging", zicht({ ...naGrens, eerderVerzoek: "nee" }).volgende.id, "uitnodiging");
+    const status = { ...naGrens, eerderVerzoek: "ja", eerderVerzoekDatum: "2025-12-15", eerderVerzoekStatus: "afgewezen" };
+    eq("afgewezen: dagtekening beschikking", zicht(status).volgende.id, "beschikkingDagtekening");
+    eq("in behandeling: geen beschikkingsvragen", zicht({ ...status, eerderVerzoekStatus: "behandeling" }).volgende.id, "nieuwDoel");
+    const binnen = { ...naGrens, stukOntvangst: "2025-11-01" };
+    eq("binnen de grens: geen vraag eerder verzoek in vraag 2", zicht(binnen).volgende.id, "aanslag");
+    // Elke keuzevraag in dit blok kent 'Onbekend'; elke datumvraag een Onbekend-knop.
+    for (const vraag of FB.vragen.VRAGEN.filter((v) => /^(eerderVerzoek|beschikking|nieuwDoel|uitnodiging)/.test(v.id) && !v.optioneel)) {
+      if (vraag.type === "keuze") eq(`${vraag.id}: optie Onbekend`, vraag.opties.some((o) => o.waarde === "?"), true);
+      if (vraag.type === "datum") eq(`${vraag.id}: Onbekend toegestaan`, Boolean(vraag.geenOnbekend), false);
+    }
+    // Verborgen antwoorden vervallen en beïnvloeden de uitkomst niet.
+    const gewijzigd = FB.vragen.opschonen({ ...afgewezen, beschikkingBezwaar: "nee", nieuwDoel: "beschikking", stukOntvangst: "2026-03-05", eerderVerzoekStatus: "behandeling" });
+    eq("status gewijzigd: dagtekening beschikking vervallen", gewijzigd.beschikkingDagtekening, undefined);
+    eq("status gewijzigd: bezwaar beschikking vervallen", gewijzigd.beschikkingBezwaar, undefined);
+    const terug = FB.vragen.opschonen({ ...T, eerderVerzoekStatus: "behandeling", nieuwDoel: "aanvullen-verzoek", stukOntvangst: "2025-11-01" });
+    eq("datum binnen de grens: bedoeling vervallen", terug.nieuwDoel, undefined);
+    eq("datum binnen de grens: uitnodiging vervallen", terug.uitnodiging, undefined);
+    // Zonder nieuw document staat de vraag op de oude plaats, na aanslag en bezwaar.
+    const geenDoc = { jaar: "2022", belastingplicht: "binnenlands", documentsoort: "geen", aanslag: "definitief", dagtekening: "2023-09-15", uitreikingLater: "nee", bezwaar: "nee" };
+    const lijst = zicht(geenDoc).lijst.map((item) => item.vraag.id);
+    eq("geen document: eerder verzoek na de bezwaarvraag", lijst.indexOf("eerderVerzoek") > lijst.indexOf("bezwaar"), true);
+  });
+
   test("Verborgen antwoorden tellen niet mee", (eq) => {
     const f = { jaar: "2022", aanslag: "geen", dagtekening: "2023-09-15", bezwaar: "ja" };
     const schoon = FB.vragen.opschonen(f);

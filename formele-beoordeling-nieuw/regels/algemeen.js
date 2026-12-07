@@ -381,7 +381,7 @@
         inhoudelijk: "ALLEEN_INFORMATIEF",
         vermindering: "VERMINDERING_FORMEEL_NIET_MOGELIJK",
         stap: `Verzoek om ambtshalve vermindering — ${a.av.verzoek.bron} — ontvangen op ${fmt(a.av.verzoek.datum)}: na het einde van de vijfjaarstermijn (${fmt(a.av.einde)}). Geen ambtshalve vermindering.`,
-        acties: ["Wijs het verzoek af bij voor bezwaar vatbare beschikking; vermeld de termijnoverschrijding als afwijzingsgrond (art. 45aa onderdeel a URIB 2001; art. 9.6 lid 5 Wet IB 2001)."],
+        acties: ["Controleer eerst of sprake is van een eerdere tijdige indiening, tijdige verzending of indiening elders. Blijft de overschrijding staan, dan volgt afwijzing bij voor bezwaar vatbare beschikking met de termijnoverschrijding als afwijzingsgrond (art. 45aa onderdeel a URIB 2001; art. 9.6 lid 5 Wet IB 2001)."],
       }),
     },
     {
@@ -393,7 +393,7 @@
       bronverwijzingen: ["wib-9.6"],
       uitkomst: "AANVULLENDE_INFORMATIE_NODIG",
       motivering: "Zonder ontvangstdatum is de vijfjaarstermijn niet te toetsen.",
-      als: ({ a }) => a.onherroepelijkNu === "ja" && a.av?.heeftVerzoek && a.av.tijdig === null && !a.av.onderzoek?.length,
+      als: ({ a }) => a.onherroepelijkNu === "ja" && a.av?.heeftVerzoek && a.av.tijdig === null && !a.av.onderzoek?.length && !a.av.doorEerdereProcedure,
       dan: () => ({
         procedure: "AMBTSHALVE_BEOORDELING",
         ontvankelijkheid: "JA",
@@ -449,12 +449,12 @@
       rule_id: "ALG-041",
       volgorde: 60,
       onderwerp: "Eerder beslist verzoek",
-      voorwaarden: ["Eerder verzoek om ambtshalve vermindering", "Daarop is al beslist"],
+      voorwaarden: ["Eerder verzoek om ambtshalve vermindering", "Daarop is al beslist", "Geen nieuw verzoekdocument na de vijfjaarsgrens (dat valt onder EP-regels)"],
       juridische_grondslag: ["Art. 4:6 Awb"],
       bronverwijzingen: ["awb-4:6"],
       uitkomst: "JURIDISCHE_CONTROLE_VEREIST",
       motivering: "Bij een herhaald verzoek moet worden nagegaan of nieuwe feiten of veranderde omstandigheden zijn aangevoerd.",
-      als: ({ f }) => FB.feiten.keuze(f, "eerderVerzoek") === "ja" && FB.feiten.keuze(f, "eerderVerzoekBeslist") === "ja",
+      als: ({ a }) => a.eerder?.vraag && !a.eerder.context && a.eerder.gemeld === "ja" && ["toegewezen", "deels", "afgewezen"].includes(a.eerder.status),
       dan: () => ({
         markeringen: ["JURIDISCHE_CONTROLE_VEREIST"],
         stap: "Op een eerder verzoek over dit jaar is al beslist. Ga na of sprake is van een herhaald verzoek (art. 4:6 Awb) en of tegen die beschikking bezwaar loopt.",
