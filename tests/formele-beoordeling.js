@@ -8,6 +8,7 @@
   const FB = window.FB;
   const D = FB.datum;
   const resultaten = [];
+  let FB_SNELLE_ROUTE_TELLER = { dossiers: 0, varianten: 0 };
 
   function test(naam, fn) {
     try {
@@ -154,8 +155,9 @@
   });
 
   test("Ontvangstvragen dynamisch per kanaal", (eq) => {
+    // Met 'alle vragen tonen' (zonder snelle route) staan de ontvangstvragen direct na de ontvangstdatum.
     const basis = { jaar: "2024", belastingplicht: "binnenlands", documentsoort: "bezwaarschrift", stukOntvangst: "2026-10-02" };
-    const zicht = (f) => FB.vragen.zichtbareVragen(f, FB.feiten.afleiden(f));
+    const zicht = (f) => FB.vragen.zichtbareVragen(f, FB.feiten.afleiden(f), { alle: true });
     const ids = (f) => zicht(f).lijst.map((item) => item.vraag.id);
     eq("na ontvangstdatum: kanaal", zicht(basis).volgende.id, "kanaal");
     const digitaal = { ...basis, kanaal: "digitaal" };
@@ -178,6 +180,185 @@
     eq("OWR elders: geen datum (art. 6:15 geldt niet)", ids(owrElders).includes("eldersDatum"), false);
     const aanvulling = { ...basis, documentsoort: "aanvullende-motivering", kanaal: "digitaal", eldersIngediend: "nee" };
     eq("aanvullende motivering: vraag 'aanvulling' vervalt", ids(aanvulling).includes("aanvulling"), false);
+  });
+
+  // ── Snelle route stap 1: gunstige uitzonderingen alleen vragen als dat nodig is ──
+  // Fictieve dossiers; beoordelingsdatum 07-12-2026.
+  const SR = { peildatum: "2026-12-07", jaar: "2024", belastingplicht: "binnenlands", aanslag: "definitief", dagtekening: "2026-10-15", aanslagVerminderd: "nee", andereBesluiten: "nee", aanvulling: "nee", bezwaar: "nee" };
+  const UITSTELBAAR = ["kanaal", "verzendStatus", "verzendDatum", "verzendAantoonbaar", "eldersIngediend", "eldersDatum", "uitreikingLater", "uitreikingDatum"];
+  const zonderUitzonderingen = (f) => Object.fromEntries(Object.entries(f).filter(([id]) => !UITSTELBAAR.includes(id)));
+  const zichtSR = (f, opties) => { const s = FB.vragen.opschonen(f); return FB.vragen.zichtbareVragen(s, FB.feiten.afleiden(s), opties); };
+  const overgeslagenIds = (f) => zichtSR(f).overgeslagen.map((v) => v.id);
+
+  test("Snelle route: tijdig bezwaarschrift slaat kanaal, elders en latere bekendmaking over", (eq) => {
+    const f = { ...SR, documentsoort: "bezwaarschrift", stukOntvangst: "2026-11-02", stukStrekking: "ja", bezwaarAfloop: "loopt" };
+    const z = zichtSR(f);
+    eq("compleet zonder de drie vragen", z.compleet, true);
+    eq("overgeslagen", z.overgeslagen.map((v) => v.id), ["kanaal", "eldersIngediend", "uitreikingLater"]);
+    eq("in de lijst gemarkeerd", z.lijst.filter((x) => x.overgeslagen).length, 3);
+    eq("alle vragen tonen: kanaal weer gevraagd", zichtSR(f, { alle: true }).volgende.id, "kanaal");
+    eq("toch invullen: alleen die vraag", zichtSR(f, { open: new Set(["eldersIngediend"]) }).volgende.id, "eldersIngediend");
+    eq("al beantwoord: niet overgeslagen", overgeslagenIds({ ...f, kanaal: "post" }).includes("kanaal"), false);
+    eq("post beantwoord: verzenddatum gevraagd", zichtSR({ ...f, kanaal: "post" }).volgende.id, "verzendStatus");
+    eq("bekendmaking niet gevraagd: aanname vastgelegd", FB.feiten.afleiden(f).bekendmakingAangenomen, true);
+    eq("bekendmaking niet gevraagd: aanname in het rapport", FB.motor.beoordeel(f).aannames.some((x) => /op de dagtekening is uitgereikt/.test(x.tekst)), true);
+    eq("bekendmaking beantwoord: geen aanname", FB.feiten.afleiden({ ...f, uitreikingLater: "nee" }).bekendmakingAangenomen, false);
+  });
+
+  test("Snelle route: te laat bezwaarschrift vraagt de uitzonderingen wel", (eq) => {
+    const f = { ...SR, documentsoort: "bezwaarschrift", stukOntvangst: "2026-12-01" };
+    const z = zichtSR(f);
+    eq("eerst de overige vragen, dan kanaal", z.volgende.id, "kanaal");
+    eq("niets overgeslagen", z.overgeslagen.length, 0);
+    const naKanaal = { ...f, kanaal: "digitaal" };
+    eq("daarna elders ingediend (vóór de verschoonbaarheid)", zichtSR(naKanaal).volgende.id, "eldersIngediend");
+    eq("daarna latere bekendmaking", zichtSR({ ...naKanaal, eldersIngediend: "nee" }).volgende.id, "uitreikingLater");
+    eq("pas dan bijzondere omstandigheden", zichtSR({ ...naKanaal, eldersIngediend: "nee", uitreikingLater: "nee" }).volgende.id, "bijzondereOmstandigheden");
+    eq("kanaal wacht tot de overige vragen beantwoord zijn", zichtSR({ ...SR, documentsoort: "bezwaarschrift", stukOntvangst: "2026-11-02", aanslag: undefined }).volgende.id, "aanslag");
+  });
+
+  test("Snelle route: grenzen van de regel", (eq) => {
+    // Kerstarrest: een latere bekendmaking kan de stand op 24-12-2021 wijzigen.
+    const kerst = { ...SR, jaar: "2020", dagtekening: "2021-11-19", documentsoort: "bezwaarschrift", stukOntvangst: "2021-12-01", peildatum: "2021-12-10" };
+    eq("kerstarrest: bekendmaking wordt gevraagd", overgeslagenIds({ ...kerst, stukStrekking: "ja", bezwaarAfloop: "loopt", massaalBezwaar: "nee" }).includes("uitreikingLater"), false);
+    // Een ander stuk dan bezwaar of beroep: elders ingediend blijft een vraag (DOC-012).
+    const brief = { ...SR, documentsoort: "algemene-brief", stukOntvangst: "2026-11-02", stukStrekking: "ja", bezwaarAfloop: "loopt" };
+    const z = zichtSR(brief);
+    eq("brief binnen termijn: kanaal en bekendmaking overgeslagen, elders gevraagd", [z.volgende?.id, overgeslagenIds(brief)], ["eldersIngediend", ["kanaal", "uitreikingLater"]]);
+    // Na de vijfjaarsgrens altijd vragen.
+    const naGrens = { peildatum: "2026-12-07", jaar: "2019", belastingplicht: "binnenlands", documentsoort: "owr", stukOntvangst: "2026-02-02", aanvulling: "nee", eerderVerzoek: "nee", uitnodiging: "nee", nieuwDoel: "nieuw-verzoek" };
+    eq("na de vijfjaarsgrens: niets overgeslagen", overgeslagenIds(naGrens), []);
+    // Meerdere besluiten in het register: altijd vragen.
+    const meer = { ...SR, documentsoort: "bezwaarschrift", stukOntvangst: "2026-11-02", stukStrekking: "ja", bezwaarAfloop: "loopt", andereBesluiten: "ja", besluiten: [{ id: "r1", jaar: 2024, soort: "navordering", dagtekening: "2026-10-20" }], doelBesluit: "b:aanslag" };
+    eq("meerdere besluiten: niets overgeslagen", overgeslagenIds(meer), []);
+  });
+
+  // Gevoeligheidstoets: voor iedere overgeslagen vraag worden alle soorten antwoorden
+  // ingevuld; de uitkomst (assen, markeringen, regels, termijn- en besluitsignalen) moet
+  // gelijk blijven. Dossiers: alle testcasussen plus automatisch doorlopen vragenlijsten.
+  const vingerafdruk = (f) => {
+    const r = FB.motor.beoordeel(FB.vragen.opschonen(f));
+    const a = r.afgeleid;
+    return JSON.stringify({
+      assen: r.assen, markeringen: [...r.markeringen].sort(), definitief: r.definitief, conflicten: r.conflicten.length,
+      // DOC-011 is een informatieve stap (indieningsdatum elders) zonder gevolg voor de uitkomst.
+      regels: r.toegepast.map((t) => t.regel.rule_id).filter((id) => id !== "DOC-011").sort(), termijn: a.termijnoordeel && [a.termijnoordeel.code, a.termijnoordeel.extra],
+      route: a.eerder?.route || null, besluiten: (a.besluiten || []).map((b) => `${b.id}:${b.signaal?.code}`),
+      bezwaar: [a.bezwaar.tijdig, a.bezwaar.ontvankelijk, a.bezwaar.prematuur], onherroepelijk: a.onherroepelijk.status, kerst: a.kerst, av: a.av?.tijdig ?? null,
+    });
+  };
+  const alternatieven = (vraag, f, a) => {
+    const ontvangst = a.document.ontvangst;
+    const vroeger = (n) => D.plusDagen(ontvangst, -n);
+    if (vraag.id === "kanaal") return [
+      { kanaal: "digitaal" }, { kanaal: "persoonlijk" }, { kanaal: "?" }, { kanaal: "overig", verzendStatus: "?" },
+      { kanaal: "post", verzendStatus: "nvt" }, { kanaal: "post", verzendStatus: "?" },
+      { kanaal: "post", verzendStatus: "datum", verzendDatum: vroeger(2), verzendAantoonbaar: "ja" },
+      { kanaal: "overig", verzendStatus: "datum", verzendDatum: vroeger(2), verzendAantoonbaar: "nee" },
+    ];
+    if (vraag.id === "eldersIngediend") {
+      // Een indiening elders ligt niet vóór de aanvang van de termijn (zie het testrapport).
+      const ondergrens = a.termijnStart || a.beroepschrift?.termijn?.aanvang || vroeger(5);
+      const datumElders = vroeger(5) > ondergrens ? vroeger(5) : ondergrens;
+      return [{ eldersIngediend: "nee" }, { eldersIngediend: "?" }, { eldersIngediend: "ja", eldersDatum: datumElders }];
+      // 'Ja, datum onbekend' geeft een markering voor een ontbrekend gegeven (zie het testrapport).
+    }
+    if (vraag.id === "uitreikingLater") {
+      const later = D.plusDagen(a.dagtekening, 5) < ontvangst ? D.plusDagen(a.dagtekening, 5) : ontvangst;
+      return [{ uitreikingLater: "nee" }, { uitreikingLater: "?" }, { uitreikingLater: "ja", uitreikingDatum: later }, { uitreikingLater: "ja", uitreikingDatum: a.dagtekening }];
+    }
+    return [];
+  };
+  const VERVOLG = { kanaal: ["kanaal", "verzendStatus", "verzendDatum", "verzendAantoonbaar"], eldersIngediend: ["eldersIngediend", "eldersDatum"], uitreikingLater: ["uitreikingLater", "uitreikingDatum"] };
+  const gevoeligheid = (label, f, eq, teller) => {
+    // Welke vragen slaat de snelle route over als de uitzonderingen niet zijn ingevuld?
+    const leeg = zonderUitzonderingen(FB.vragen.opschonen(f));
+    const over = FB.vragen.zichtbareVragen(leeg, FB.feiten.afleiden(leeg)).overgeslagen.map((v) => v.id);
+    if (!over.length) return;
+    // Alleen die antwoorden weglaten; wél gestelde uitzonderingsvragen blijven beantwoord.
+    const weg = over.flatMap((id) => VERVOLG[id]);
+    const basis = Object.fromEntries(Object.entries(FB.vragen.opschonen(f)).filter(([id]) => !weg.includes(id)));
+    const a = FB.feiten.afleiden(basis);
+    const z = FB.vragen.zichtbareVragen(basis, a);
+    eq(`${label}: zelfde vragen overgeslagen`, z.overgeslagen.map((v) => v.id), over);
+    if (!z.overgeslagen.length) return;
+    teller.dossiers += 1;
+    const verwacht = vingerafdruk(basis);
+    for (const vraag of z.overgeslagen) {
+      for (const antwoord of alternatieven(vraag, basis, a)) {
+        teller.varianten += 1;
+        const uit = vingerafdruk({ ...basis, ...antwoord });
+        if (uit !== verwacht) eq(`${label}: ${JSON.stringify(antwoord)} wijzigt de uitkomst`, uit, verwacht);
+      }
+    }
+  };
+  // Doorloopt de vragenlijst met deterministisch gekozen antwoorden (alleen fictieve gegevens).
+  const doorloop = (start, zaad) => {
+    let f = { ...start };
+    // Datums rond de dagtekening, zodat ook tijdige stukken ontstaan (fictief).
+    const POOLS = {
+      dagtekening: ["2026-10-15", "2026-11-02", "2021-11-19", "2022-06-15", "2025-03-03"],
+      stukOntvangst: ["2026-11-02", "2026-11-25", "2026-12-04", "2021-12-01", "2022-07-01", "2025-04-01", "?"],
+      uitspraakDatum: ["2026-10-20", "2026-09-01", "2022-06-15"],
+      gesteldeTermijn: ["2026-12-04", "2026-11-30", "2026-11-01"],
+    };
+    const ALGEMEEN = ["2021-11-19", "2022-06-15", "2025-03-03", "2026-09-01", "2026-10-15", "2026-11-02", "2026-11-25", "?"];
+    const hash = (tekst) => { let h = 7; for (const c of tekst) h = (h * 31 + c.charCodeAt(0)) % 100003; return h; };
+    for (let stap = 0; stap < 80; stap += 1) {
+      const schoon = FB.vragen.opschonen(f);
+      const a = FB.feiten.afleiden(schoon);
+      const { volgende } = FB.vragen.zichtbareVragen(schoon, a);
+      if (!volgende) return schoon;
+      const h = hash(`${zaad}:${volgende.id}`);
+      let waarde;
+      if (volgende.type === "keuze") {
+        const opties = FB.vragen.optiesVan(volgende, schoon, a).filter((o) => !(volgende.geenOnbekend && o.waarde === "?"));
+        // Vaker 'nee', zodat naast ingewikkelde ook eenvoudige dossiers ontstaan.
+        const nee = opties.find((o) => o.waarde === "nee");
+        waarde = nee && h % 5 < 3 ? "nee" : opties[h % opties.length].waarde;
+      } else if (volgende.type === "datum") {
+        const pool = (POOLS[volgende.id] || ALGEMEEN).filter((d) => !(volgende.geenOnbekend && d === "?"));
+        waarde = pool[h % pool.length];
+      } else waarde = "fictief";
+      f = { ...schoon, [volgende.id]: waarde };
+    }
+    return null;
+  };
+
+  test("Snelle route: overgeslagen vragen kunnen de uitkomst niet wijzigen (gevoeligheidstoets)", (eq) => {
+    const teller = { dossiers: 0, varianten: 0 };
+    for (const casus of FB.testcasussen) gevoeligheid(casus.id, casus.feiten, eq, teller);
+    const soorten = ["bezwaarschrift", "beroepschrift", "algemene-brief", "owr", "ambtshalve-vermindering", "aanvullende-motivering"];
+    for (let zaad = 0; zaad < 1200; zaad += 1) {
+      const start = { peildatum: "2026-12-07", jaar: String(2017 + (zaad % 10)), belastingplicht: "binnenlands", documentsoort: soorten[zaad % soorten.length], aanslag: zaad % 3 ? "definitief" : ["navordering", "verminderd", "voorlopig"][zaad % 9 / 3 | 0] };
+      // De helft begint met een stuk binnen de bezwaartermijn (dagtekening 15-10-2026, termijn t/m 26-11-2026):
+      // op de dagtekening, midden in de termijn en op de laatste dag.
+      if (zaad % 2 === 0) Object.assign(start, { jaar: String(2021 + (zaad % 6)), dagtekening: "2026-10-15", stukOntvangst: ["2026-10-15", "2026-11-02", "2026-11-26"][zaad % 3] });
+      const f = doorloop(start, zaad);
+      if (f) gevoeligheid(`doorloop ${zaad}`, f, eq, teller);
+    }
+    // Vast raster van dossiers binnen de snelle route; de doorloper vult de rest in.
+    const raster = [
+      { documentsoort: "bezwaarschrift" },
+      { documentsoort: "algemene-brief", stukStrekking: "ja" },
+      { documentsoort: "ambtshalve-vermindering", stukStrekking: "ja" },
+      { documentsoort: "beroepschrift", bezwaar: "ja", bezwaarOntvangst: "2026-08-20", bezwaarAfloop: "uitspraak", uitspraakDatum: "2026-10-20", beroep: "nee" },
+      { documentsoort: "aanvullende-motivering", gesteldeTermijn: "2026-11-30" },
+    ];
+    for (const [i, extra] of raster.entries()) {
+      for (const jaar of ["2021", "2022", "2023", "2024", "2025", "2026"]) {
+        for (const stukOntvangst of ["2026-10-15", "2026-11-02", "2026-11-26"]) {
+          for (let variant = 0; variant < 4; variant += 1) {
+            const start = { peildatum: "2026-12-07", jaar, belastingplicht: "binnenlands", aanslag: "definitief", dagtekening: "2026-10-15", aanslagVerminderd: "nee", andereBesluiten: "nee", aanvulling: "nee", bezwaar: "nee", stukOntvangst, ...extra };
+            if (extra.documentsoort === "beroepschrift" && stukOntvangst === "2026-10-15") start.stukOntvangst = "2026-12-01";
+            const f = doorloop(start, 5000 + i * 100 + Number(jaar) * 7 + variant);
+            if (f) gevoeligheid(`raster ${extra.documentsoort} ${jaar} ${start.stukOntvangst} v${variant}`, f, eq, teller);
+          }
+        }
+      }
+    }
+    eq("toets heeft dossiers met overgeslagen vragen gevonden", teller.dossiers > 100, true);
+    FB_SNELLE_ROUTE_TELLER = teller;
   });
 
   test("Termijnen per documentsoort", (eq) => {
@@ -805,4 +986,5 @@
     print(samenvatting);
   }
   window.FB_TESTRESULTAAT = { geslaagd, totaal: resultaten.length };
+  if (typeof print === "function" && typeof document === "undefined") print(`Gevoeligheidstoets snelle route: ${FB_SNELLE_ROUTE_TELLER.dossiers} dossiers met overgeslagen vragen, ${FB_SNELLE_ROUTE_TELLER.varianten} varianten`);
 })();

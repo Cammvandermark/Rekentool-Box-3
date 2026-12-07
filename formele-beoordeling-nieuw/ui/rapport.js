@@ -153,6 +153,9 @@
       ...r.ontbreekt.map((item) => `Ontbreekt: ${esc(item.label)}`),
       ...r.fouten.map((fout) => `Invoerfout: ${esc(fout.melding)}`),
       ...r.aannames.map((item) => `${tag("AANNAME")}${esc(item.tekst)}`),
+      // Snelle route: vragen die niet zijn gesteld omdat het antwoord de uitkomst niet kan wijzigen.
+      // De aanname bij een niet gevraagde latere bekendmaking staat al hierboven (afleiding).
+      ...(r.overgeslagen || []).map((item) => `${tag("NIET_GEVRAAGD")}${esc(item.vraag)} ${esc(item.reden)}`),
       ...r.signalen.filter((s) => s.niveau !== "info").map((s) => esc(s.tekst)),
       ...bronnen.filter((b) => b.status === FB.bronnen.NIET_GEVERIFIEERD).map((b) => `Bron niet geverifieerd: ${esc(b.titel)}`),
     ];

@@ -118,7 +118,7 @@
 
     // 3.4 Definitieve aanslag (ook de oorspronkelijke aanslag bij 3.5 en 3.6)
     { id: "dagtekening", groep: A, type: "datum", vraag: (f) => `Dagtekening van de ${oorspronkelijk(f)}definitieve aanslag`, toon: definitief, na: eindeBezwaar },
-    { id: "uitreikingLater", groep: A, type: "keuze", vraag: (f) => `Is de ${oorspronkelijk(f)}aanslag later bekendgemaakt (uitgereikt of verzonden) dan de dagtekening?`, hulp: "Art. 22j AWR: dan begint de bezwaartermijn later.", opties: JA_NEE, toon: definitief },
+    { id: "uitreikingLater", groep: A, type: "keuze", vraag: (f) => `Is de ${oorspronkelijk(f)}aanslag later bekendgemaakt (uitgereikt of verzonden) dan de dagtekening?`, hulp: "Art. 22j AWR: dan begint de bezwaartermijn later.", opties: JA_NEE, toon: definitief, uitstelbaar: "bekendmaking" },
     { id: "uitreikingDatum", groep: A, type: "datum", vraag: "Datum van bekendmaking (uitreiking of verzending)", toon: (f, a) => definitief(f, a) && k(f, "uitreikingLater") === "ja", na: eindeBezwaar },
 
     // 3.5 Navorderingsaanslag (termijnen afzonderlijk van de oorspronkelijke aanslag)
@@ -162,11 +162,11 @@
     // ── Ontvangen document ──
     { id: "documentsoort", groep: "Ontvangen document", type: "keuze", vraag: "Documentsoort", opties: FB.feiten.DOCUMENTSOORTEN.map((soort) => ({ waarde: soort.waarde, label: soort.label })), geenOnbekend: true, weergave: "lijst", plaatshouder: "Kies documentsoort" },
     { id: "stukOntvangst", groep: "Ontvangen document", type: "datum", vraag: "Ontvangstdatum document", hulp: (f, a) => (a.document?.relevant ? `Bij deze documentsoort is de ontvangstdatum relevant voor: ${a.document.relevant}.` : ""), toon: heeftDocument },
-    { id: "kanaal", groep: "Ontvangen document", type: "keuze", vraag: "Via welk kanaal is het document ontvangen?", opties: [{ waarde: "post", label: "Post" }, { waarde: "digitaal", label: "Digitaal" }, { waarde: "persoonlijk", label: "Persoonlijk" }, { waarde: "overig", label: "Overig" }, { waarde: "?", label: "Onbekend" }], toon: heeftDocument },
+    { id: "kanaal", groep: "Ontvangen document", type: "keuze", vraag: "Via welk kanaal is het document ontvangen?", opties: [{ waarde: "post", label: "Post" }, { waarde: "digitaal", label: "Digitaal" }, { waarde: "persoonlijk", label: "Persoonlijk" }, { waarde: "overig", label: "Overig" }, { waarde: "?", label: "Onbekend" }], toon: heeftDocument, uitstelbaar: "kanaal" },
     { id: "verzendStatus", groep: "Ontvangen document", type: "keuze", vraag: "Verzenddatum", hulp: (f, a) => (["bezwaar", "beroep"].includes(a.stuk) ? "Per post: tijdig als vóór het einde van de termijn verzonden en uiterlijk een week daarna ontvangen (art. 6:9 lid 2 Awb)." : "Wordt gebruikt om te signaleren of de verzenddatum nader onderzocht moet worden."), opties: [{ waarde: "datum", label: "Datum" }, { waarde: "?", label: "Onbekend" }, { waarde: "nvt", label: "N.v.t." }], toon: (f, a) => heeftDocument(f, a) && ["post", "overig"].includes(k(f, "kanaal")) },
     { id: "verzendDatum", groep: "Ontvangen document", type: "datum", geenOnbekend: true, vraag: "Verzenddatum (poststempel)", toon: (f, a) => heeftDocument(f, a) && ["post", "overig"].includes(k(f, "kanaal")) && k(f, "verzendStatus") === "datum" },
     { id: "verzendAantoonbaar", groep: "Ontvangen document", type: "keuze", vraag: "Is de verzenddatum aantoonbaar?", hulp: "Bijvoorbeeld met een poststempel of verzendbewijs.", opties: [{ waarde: "ja", label: "Ja" }, { waarde: "nee", label: "Nee" }], geenOnbekend: true, toon: (f, a) => heeftDocument(f, a) && ["post", "overig"].includes(k(f, "kanaal")) && k(f, "verzendStatus") === "datum" },
-    { id: "eldersIngediend", groep: "Ontvangen document", type: "keuze", vraag: "Is het document eerder elders ingediend?", hulp: "Bijvoorbeeld bij een ander bestuursorgaan of bij de rechtbank.", opties: JA_NEE, toon: heeftDocument },
+    { id: "eldersIngediend", groep: "Ontvangen document", type: "keuze", vraag: "Is het document eerder elders ingediend?", hulp: "Bijvoorbeeld bij een ander bestuursorgaan of bij de rechtbank.", opties: JA_NEE, toon: heeftDocument, uitstelbaar: "elders" },
     { id: "eldersDatum", groep: "Ontvangen document", type: "datum", vraag: "Datum van ontvangst bij die andere instantie", hulp: "Bij een bezwaar- of beroepschrift geldt de datum van ontvangst bij de onbevoegde instantie als indieningsdatum (art. 6:15 Awb).", toon: (f, a) => heeftDocument(f, a) && k(f, "eldersIngediend") === "ja" && (["bezwaar", "beroep"].includes(a.stuk) || k(f, "nieuwDoel") === "beschikking") },
     { id: "aanvulling", groep: "Ontvangen document", type: "keuze", vraag: "Is het een aanvulling op een eerdere procedure?", opties: JA_NEE, toon: (f, a) => heeftDocument(f, a) && a.stuk !== "aanvulling" },
 
@@ -182,7 +182,7 @@
     { id: "bezwaarOntvangst", groep: "Bezwaar en beroep", type: "datum", vraag: "Ontvangstdatum van het bezwaarschrift", toon: (f, a) => definitief(f, a) && k(f, "bezwaar") === "ja", na: (a) => (a.bezwaar.tijdig === true ? "Tijdig ingediend." : a.bezwaar.tijdig === false ? "Na het einde van de bezwaartermijn." : "") },
     { id: "bezwaarPerPost", groep: "Bezwaar en beroep", type: "keuze", vraag: "Is het bezwaarschrift per post verzonden?", hulp: "Art. 6:9 lid 2 Awb: tijdig als het vóór het einde van de termijn ter post is bezorgd en uiterlijk een week daarna is ontvangen.", opties: JA_NEE, toon: (f, a) => a.bezwaar.gemeld === "ja" && a.bezwaar.ontvangst && a.bezwaarTermijn && a.bezwaar.ontvangst > a.bezwaarTermijn.einde },
     { id: "bezwaarVerzonden", groep: "Bezwaar en beroep", type: "datum", vraag: "Verzenddatum (poststempel)", toon: (f, a) => a.bezwaar.gemeld === "ja" && k(f, "bezwaarPerPost") === "ja" && a.bezwaar.ontvangst > a.bezwaarTermijn?.einde },
-    { id: "bijzondereOmstandigheden", groep: "Bezwaar en beroep", type: "keuze", vraag: "Beroept de belastingplichtige zich op bijzondere omstandigheden voor de late indiening?", hulp: "Art. 6:11 Awb: verschoonbare termijnoverschrijding.", opties: JA_NEE, toon: (f, a) => a.bezwaar.tijdig === false },
+    { id: "bijzondereOmstandigheden", groep: "Bezwaar en beroep", type: "keuze", vraag: "Beroept de belastingplichtige zich op bijzondere omstandigheden voor de late indiening?", hulp: "Art. 6:11 Awb: verschoonbare termijnoverschrijding.", opties: JA_NEE, toon: (f, a) => a.bezwaar.tijdig === false, naUitzonderingen: true },
     { id: "verschoonbaarOordeel", groep: "Bezwaar en beroep", type: "keuze", vraag: "Uw oordeel: is de termijnoverschrijding verschoonbaar?", hulp: "Dit is een juridisch oordeel over de omstandigheden van het geval. Kies 'Nog te beoordelen' als u dat nog niet kunt vaststellen.", opties: [{ waarde: "verschoonbaar", label: "Verschoonbaar" }, { waarde: "niet", label: "Niet verschoonbaar" }, { waarde: "?", label: "Nog te beoordelen" }], toon: (f, a) => a.bezwaar.tijdig === false && k(f, "bijzondereOmstandigheden") === "ja" },
     { id: "massaalBezwaar", groep: "Bezwaar en beroep", type: "keuze", vraag: "Valt het bezwaar onder de massaal bezwaarprocedure?", hulp: "Collectieve uitspraak van 4 februari 2022 (Stcrt. 2022, 4198): tijdige bezwaren tegen aanslagen 2017–2020, ingediend tot en met 3 februari 2022 en waarop nog geen uitspraak was gedaan.", opties: JA_NEE, toon: (f, a) => a.jaar && a.jaar <= 2020 && a.bezwaar.gemeld === "ja" && a.bezwaar.ontvankelijk === true },
     { id: "bezwaarAfloop", groep: "Bezwaar en beroep", type: "keuze", vraag: "Wat is de stand van het bezwaar?", opties: [{ waarde: "loopt", label: "Loopt nog (geen uitspraak)" }, { waarde: "uitspraak", label: "Uitspraak op bezwaar gedaan" }, { waarde: "ingetrokken", label: "Ingetrokken" }, { waarde: "?", label: "Onbekend" }], toon: (f, a) => a.bezwaar.gemeld === "ja" && a.bezwaar.ontvankelijk === true },
@@ -221,9 +221,32 @@
   }
 
   // Bepaalt welke vragen getoond worden en welke de 'volgende' is.
-  function zichtbareVragen(f, a) {
+  //
+  // Snelle route (stap 1): een vraag met `uitstelbaar` (een gunstige uitzondering:
+  // kanaal/verzending, indiening elders, latere bekendmaking) houdt de vragenlijst
+  // niet op. Zijn alle andere verplichte vragen beantwoord, dan wordt ze alsnog
+  // gesteld, tenzij `a.snelleRoute` vaststelt dat het antwoord de uitkomst niet kan
+  // wijzigen; dan is ze 'overgeslagen'. Een vraag met `naUitzonderingen`
+  // (verschoonbaarheid) komt pas als de uitgestelde vragen zijn afgehandeld.
+  // Met `alle` werkt de lijst als vanouds; `open` bevat vragen die de behandelaar
+  // toch wil invullen.
+  function zichtbareVragen(f, a, { alle = false, open = null } = {}) {
     const lijst = [];
     let volgende = null;
+    const uitgesteld = [];
+    const overgeslagen = [];
+    // Uitgestelde vragen afhandelen: overslaan als het antwoord niet uitmaakt, anders stellen.
+    const handelAf = () => {
+      for (const item of uitgesteld.splice(0)) {
+        item.uitgesteld = false;
+        if (a?.snelleRoute?.[item.vraag.uitstelbaar]) {
+          item.overgeslagen = true;
+          overgeslagen.push(item.vraag);
+        } else if (!volgende) {
+          volgende = item.vraag;
+        }
+      }
+    };
     for (const vraag of VRAGEN) {
       if (vraag.toon && !vraag.toon(f, a)) continue;
       if (vraag.optioneel) {
@@ -233,11 +256,21 @@
       }
       if (volgende) continue;
       const beantwoord = isBeantwoord(f, vraag);
+      if (!beantwoord && vraag.uitstelbaar && !alle && !open?.has(vraag.id)) {
+        const item = { vraag, beantwoord, uitgesteld: true };
+        lijst.push(item);
+        uitgesteld.push(item);
+        continue;
+      }
+      if (!beantwoord && vraag.naUitzonderingen && uitgesteld.length) {
+        handelAf();
+        if (volgende) continue;
+      }
       lijst.push({ vraag, beantwoord });
       if (!beantwoord) volgende = vraag;
     }
-    // De beoordelingsdatum en het kenmerk staan altijd bovenaan.
-    return { lijst, volgende, compleet: !volgende };
+    if (!volgende) handelAf();
+    return { lijst, volgende, compleet: !volgende, overgeslagen };
   }
 
   // Waarden van vragen die niet meer zichtbaar zijn, tellen niet mee.
@@ -258,5 +291,12 @@
     return schoon;
   }
 
-  FB.vragen = { VRAGEN, zichtbareVragen, opschonen, isBeantwoord, tekstVan, optiesVan };
+  // Waarom een vraag in de snelle route niet nodig is (scherm en rapport).
+  const SNELLE_REDEN = {
+    kanaal: "Het stuk is op de ontvangstdatum al binnen de termijn ontvangen; verzending per post (art. 6:9 lid 2 Awb) kan dat niet verbeteren.",
+    elders: "Het stuk is op de ontvangstdatum al binnen de termijn ontvangen; een eerdere indiening elders (art. 6:15 Awb) kan dat niet verbeteren.",
+    bekendmaking: "Het stuk is binnen de termijn vanaf de dagtekening ontvangen; een latere bekendmaking (art. 22j AWR) verlengt de termijn alleen. Gerekend is met bekendmaking op de dagtekening.",
+  };
+
+  FB.vragen = { VRAGEN, SNELLE_REDEN, zichtbareVragen, opschonen, isBeantwoord, tekstVan, optiesVan };
 })(window.FB = window.FB || {});

@@ -19,6 +19,14 @@
 .fb-vraag.fb-volgende { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
 .fb-vraag.fb-ontbreekt { border-left: 3px solid var(--let-op); }
 .fb-vraag.fb-fout { border-left: 3px solid var(--negatief); }
+/* Snelle route: uitgestelde en overgeslagen vragen */
+.fb-snelle-schakel { display: flex; align-items: baseline; gap: 6px; margin-bottom: 10px; font-size: 12px; color: var(--ink); }
+.fb-snelle-schakel small { color: var(--muted); }
+.fb-vraag.fb-uitgesteld { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; padding: 6px 12px; border-style: dashed; background: transparent; color: var(--muted); font-size: 12px; }
+.fb-vraag.fb-uitgesteld small { font-size: 11px; }
+.fb-vraag.fb-overgeslagen { background: #f6f7f8; color: var(--muted); }
+.fb-vraag.fb-overgeslagen .fb-vraag-kop { color: var(--muted); }
+.fb-niet-nodig { font-size: 10px; font-weight: 600; color: var(--positief, #2e7d32); white-space: nowrap; }
 .fb-vraag-kop { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 7px; font-size: 12px; font-weight: 600; }
 .fb-vraag-kop .fb-optioneel { color: var(--muted); font-size: 10px; font-weight: 400; }
 .fb-vraag-lijst .fb-vraag-kop { justify-content: flex-start; align-items: center; gap: 14px; margin-bottom: 0; }
@@ -127,6 +135,7 @@ details.fb-details[open] > summary { margin-bottom: 10px; }
   .fb-rapport th { width: 32%; font-weight: 600; }
   .fb-rapport .tag { display: inline-block; margin-right: 4pt; padding: 0 3pt; border: 1px solid #888; border-radius: 2pt; font-size: 7.5pt; text-transform: uppercase; letter-spacing: .3pt; }
   .fb-rapport .tag.AANNAME { border-style: dashed; }
+  .fb-rapport .tag.NIET_GEVRAAGD { border-style: dotted; }
   .fb-rapport ul, .fb-rapport ol { margin: 0; padding-left: 14pt; }
   .fb-rapport li { margin-bottom: 2pt; }
   .fb-rapport .voorbehoud { margin-top: 14pt; font-size: 8.5pt; color: #444; }

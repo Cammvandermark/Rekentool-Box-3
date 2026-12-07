@@ -17,6 +17,9 @@
   // Besluitenregister: welk besluit wordt bewerkt ('nieuw' of een id) en de conceptwaarden.
   let besluitStaat = { bewerk: null, concept: null };
   let vorigeVolgende = null;
+  // Snelle route (stap 1): schermkeuzes, geen feiten. `alle` zet de snelle route uit;
+  // `open` bevat overgeslagen vragen die de behandelaar toch wil invullen.
+  const snelle = { alle: false, open: new Set() };
 
   // ── Opslag ──────────────────────────────────────────────────────────────
   function laad() {
@@ -89,19 +92,35 @@
     return `<input type="text" id="in-${id}" name="${id}" value="${esc(waarde || "")}" aria-labelledby="lbl-${id}" autocomplete="off">`;
   }
 
+  // Voor het rapport: welke vragen de snelle route niet heeft gesteld en waarom.
+  function beschrijfOvergeslagen(lijst, schoon, a) {
+    return lijst.map((vraag) => ({ id: vraag.id, vraag: FB.vragen.tekstVan(vraag, schoon, a), reden: FB.vragen.SNELLE_REDEN[vraag.uitstelbaar] }));
+  }
+
   function renderVragen(schoon, r) {
     const a = r.afgeleid;
-    const { lijst, volgende, compleet } = FB.vragen.zichtbareVragen(schoon, a);
+    const { lijst, volgende, compleet, overgeslagen } = FB.vragen.zichtbareVragen(schoon, a, snelle);
+    r.overgeslagen = beschrijfOvergeslagen(overgeslagen, schoon, a);
     const ontbreekt = new Set(r.ontbreekt.map((item) => item.id));
     const fouten = new Map(r.fouten.map((fout) => [fout.id, fout.melding]));
-    const html = [];
+    const html = [`<label class="fb-snelle-schakel"><input type="checkbox" data-alle-vragen${snelle.alle ? " checked" : ""}> Alle vragen tonen <small>(snelle route uit: ook vragen die de uitkomst niet kunnen wijzigen)</small></label>`];
     let groep = null;
-    for (const { vraag: definitie, beantwoord } of lijst) {
+    for (const { vraag: definitie, beantwoord, uitgesteld, overgeslagen: niet } of lijst) {
       // Vraagtekst en keuzes kunnen afhangen van eerdere antwoorden (bijv. de besluiten).
       const vraag = { ...definitie, vraag: FB.vragen.tekstVan(definitie, schoon, a), opties: FB.vragen.optiesVan(definitie, schoon, a) };
       if (vraag.groep !== groep) {
         groep = vraag.groep;
         if (!["Dossier", "Aanslag", "Ontvangen stuk"].includes(groep)) html.push(`<h3 class="fb-groep">${esc(groep)}</h3>`);
+      }
+      if (uitgesteld) {
+        html.push(`<div class="fb-vraag fb-uitgesteld" data-vraag="${vraag.id}"><span>${esc(vraag.vraag)}</span><small>Wordt alleen gevraagd als de uitkomst ervan afhangt.</small></div>`);
+        continue;
+      }
+      if (niet) {
+        html.push(`<div class="fb-vraag fb-overgeslagen" data-vraag="${vraag.id}"><div class="fb-vraag-kop"><span>${esc(vraag.vraag)}</span><span class="fb-niet-nodig">Niet nodig voor de uitkomst</span></div>`
+          + `<p class="fb-hulp">${esc(FB.vragen.SNELLE_REDEN[definitie.uitstelbaar])}</p>`
+          + `<button type="button" class="secondary-button fb-klein" data-toch="${vraag.id}">Toch invullen</button></div>`);
+        continue;
       }
       const klassen = ["fb-vraag"];
       if (definitie === volgende) klassen.push("fb-volgende");
@@ -148,7 +167,7 @@
     if (telt.length > 1) rij("Besluiten", `${telt.length} geregistreerd`, "zie Aanslaggegevens en termijnen");
     if (a.definitief) {
       rij("Dagtekening", fmt(a.dagtekening));
-      if (a.bezwaarTermijn) rij("Bezwaartermijn", `t/m ${fmt(a.bezwaarTermijn.einde)}`, "berekend");
+      if (a.bezwaarTermijn) rij("Bezwaartermijn", `t/m ${fmt(a.bezwaarTermijn.einde)}`, a.bekendmakingAangenomen ? "berekend; bekendmaking op de dagtekening aangenomen" : "berekend");
       const b = a.bezwaar;
       const bezwaarKlein = b.viaKwalificatie ? "ontvangen stuk aangemerkt als bezwaar" : b.viaDocument && b.tijdig === true ? "ontvangen bezwaarschrift, tijdig" : b.tijdig === true ? "tijdig" : b.tijdig === false ? (b.verschoonbaar ? "te laat, verschoonbaar" : "te laat") : "";
       rij("Bezwaar", { ja: "ja", nee: "nee", onbekend: "onbekend" }[b.aanwezig], bezwaarKlein);
@@ -342,6 +361,7 @@
     bewaar();
     const schoon = FB.vragen.opschonen(feiten);
     const r = FB.motor.beoordeel(schoon);
+    r.overgeslagen = beschrijfOvergeslagen(FB.vragen.zichtbareVragen(schoon, r.afgeleid, snelle).overgeslagen, schoon, r.afgeleid);
     laatste = r;
     const vraag = FB.vragen.VRAGEN.find((item) => item.id === veld.name);
     const tekst = vraag?.na && waarde ? vraag.na(r.afgeleid) : "";
@@ -391,6 +411,11 @@
     });
     vragen.addEventListener("change", (event) => {
       const veld = event.target;
+      if (veld.matches("[data-alle-vragen]")) {
+        snelle.alle = veld.checked;
+        render({ focusVolgende: true });
+        return;
+      }
       if (!veld.name) return;
       if (veld.type === "date") {
         // Bijwerken zonder het veld te vervangen; de vragenlijst volgt bij het verlaten van het veld.
@@ -414,8 +439,13 @@
     vragen.addEventListener("click", (event) => {
       const onbekend = event.target.closest("[data-onbekend]");
       const wis = event.target.closest("[data-wis]");
+      const toch = event.target.closest("[data-toch]");
       if (onbekend) wijzig(onbekend.dataset.onbekend, "?");
       if (wis) wijzig(wis.dataset.wis, "");
+      if (toch) {
+        snelle.open.add(toch.dataset.toch);
+        render({ focusVolgende: true });
+      }
     });
 
     document.addEventListener("click", (event) => {
@@ -510,6 +540,8 @@
       feiten = {};
       geopend = null;
       besluitStaat = { bewerk: null, concept: null };
+      snelle.alle = false;
+      snelle.open.clear();
       bewaar();
       render();
     });

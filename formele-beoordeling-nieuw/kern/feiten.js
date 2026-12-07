@@ -94,6 +94,8 @@
       const later = keuze(f, "uitreikingLater");
       a.termijnStart = a.dagtekening;
       a.termijnStartBron = "dagtekening";
+      // Latere bekendmaking niet beantwoord of onbekend: gerekend vanaf de dagtekening.
+      a.bekendmakingAangenomen = later === "onbekend";
       if (later === "ja") {
         const uitreiking = datum(f, "uitreikingDatum");
         if (!uitreiking) {
@@ -383,7 +385,43 @@
     a.buitenlands = keuze(f, "belastingplicht") === "buitenlands";
     a.termijnoordeel = termijnoordeel(a, f);
     bepaalAanslaggegevens(f, a, mis);
+    a.snelleRoute = bepaalSnelleRoute(a);
     return a;
+  }
+
+  // ── Snelle route (stap 1) ─────────────────────────────────────────────────
+  // Vragen naar gunstige uitzonderingen (verzending per post, indiening elders,
+  // latere bekendmaking) kunnen een tijdig stuk alleen nóg tijdiger maken. Is het
+  // stuk op de ontvangstdatum al tijdig, dan kan het antwoord de uitkomst niet
+  // wijzigen en wordt de vraag niet gesteld. De voorwaarden zijn bewust ruim
+  // afgebakend: bij twijfel (eerdere procedure, meerdere besluiten, een document na
+  // de vijfjaarsgrens, kerstarrest) wordt de vraag wél gesteld.
+  function bepaalSnelleRoute(a) {
+    const geen = { kanaal: false, elders: false, bekendmaking: false };
+    const d = a.document;
+    if (!d?.aanwezig || !d.ontvangst || a.eerder?.context || a.doelAnderBesluit) return geen;
+    if ((a.besluiten || []).filter((b) => b.telt).length > 1) return geen;
+    if (a.av && d.ontvangst > a.av.einde) return geen;
+    const b = a.bezwaar;
+    // Bezwaar tegen de definitieve aanslag, tijdig op de eigen ontvangstdatum.
+    const tijdigBezwaar = a.definitief && (b.viaDocument || b.viaKwalificatie) && b.tijdig === true
+      && !b.tijdigViaPost && !b.prematuur && Boolean(a.bezwaarTermijn) && d.ontvangst <= a.bezwaarTermijn.einde;
+    // Een latere bekendmaking verschuift ook de stand op 24-12-2021 (kerstarrest).
+    const kerstNeutraal = a.kerst === "nvt" || (a.dagtekening && a.dagtekening > KERSTARREST);
+    const tijdigBeroep = a.stuk === "beroep" && a.beroepschrift?.tijdig === true && !a.beroepschrift.viaPost
+      && d.ontvangst <= a.beroepschrift.termijn?.einde;
+    const tijdigAanvulling = a.stuk === "aanvulling" && a.gesteld?.tijdig === true && !a.gesteld.viaPost
+      && d.ontvangst <= a.gesteld.einde;
+    // Niet bij een verzoek om ambtshalve vermindering na de bezwaartermijn: dan kan
+    // verzending per post vóór het einde van die termijn het stuk alsnog tot een
+    // tijdig bezwaar maken (art. 6:9 lid 2 Awb), dus het kanaal is wél relevant.
+    return {
+      kanaal: tijdigBezwaar || tijdigBeroep || tijdigAanvulling,
+      // Art. 6:15 Awb geldt voor bezwaar- en beroepschriften; bij andere stukken
+      // signaleert DOC-012 een indiening elders, dus dan wordt de vraag gesteld.
+      elders: (tijdigBezwaar && a.stuk === "bezwaar") || tijdigBeroep,
+      bekendmaking: tijdigBezwaar && kerstNeutraal && a.stuk !== "ingebrekestelling",
+    };
   }
 
   // ── Vraag 3: aanslagstatus en aanslaggegevens ─────────────────────────────────

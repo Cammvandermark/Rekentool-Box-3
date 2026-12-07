@@ -329,6 +329,50 @@ Een geregistreerd besluit van een ander jaar, met onmogelijke datums of met een 
 - vermindering na tegenbewijs en na uitvoering van een rechterlijke uitspraak (blijft "nader te beoordelen");
 - of het Besluit rechtsherstel box 3 na 01-07-2022 is gewijzigd of aangevuld.
 
+### 4.7b Snelle route, stap 1 — gunstige uitzonderingen alleen vragen als dat nodig is (december 2026, testfase)
+
+**Doel.** Minder vragen zonder verlies van zorgvuldigheid. Drie vragen gaan over een *gunstige* uitzondering: ze kunnen een stuk alleen tijdiger maken, nooit te laat:
+
+| Vraag | Uitzondering | Sleutel |
+|---|---|---|
+| Kanaal (met verzenddatum) | Terpostbezorging, art. 6:9 lid 2 Awb | `kanaal` |
+| Eerder elders ingediend (met datum) | Doorzending, art. 6:15 Awb | `elders` |
+| Later bekendgemaakt (met datum) | Latere aanvang termijn, art. 22j AWR | `bekendmaking` |
+
+**Werking (ui/vragen.js).**
+- Een vraag met `uitstelbaar` houdt de vragenlijst niet op. Ze staat als grijze regel in de lijst ("wordt alleen gevraagd als de uitkomst ervan afhangt").
+- Zijn alle andere verplichte vragen beantwoord, dan wordt de vraag alsnog gesteld, tenzij `a.snelleRoute[sleutel]` vaststelt dat het antwoord de uitkomst niet kan wijzigen. In dat geval is ze *overgeslagen*: "Niet nodig voor de uitkomst", met de reden en een knop "Toch invullen".
+- Een vraag met `naUitzonderingen` (nu: bijzondere omstandigheden, art. 6:11 Awb) komt pas nadat de uitgestelde vragen zijn afgehandeld. Zo wordt verschoonbaarheid nooit gevraagd voordat de gunstige uitzonderingen zijn vastgesteld.
+- "Alle vragen tonen" zet de snelle route uit. Dit is een schermkeuze, geen feit, en wordt teruggezet bij een nieuw dossier.
+- Een beantwoorde vraag wordt nooit overgeslagen.
+- Het rapport (onderdeel 11) vermeldt elke overgeslagen vraag met de reden.
+
+**Beslisregel (kern/feiten.js, `bepaalSnelleRoute`).** De regel is bewust ruim afgebakend: bij twijfel wordt de vraag gesteld.
+
+Nooit overslaan bij:
+- geen document of geen ontvangstdatum;
+- een document na de reguliere vijfjaarsgrens;
+- een eerdere procedure (`eerder.context`);
+- meer dan één meetellend besluit;
+- een document gericht tegen een ander besluit.
+
+Wel overslaan bij:
+- **Tijdig bezwaar.** Een bezwaarschrift, of een stuk dat naar inhoud bezwaar is, tegen de definitieve aanslag, ontvangen tussen dagtekening en einde bezwaartermijn (dus niet voorbarig en niet via de postregel) → kanaal en, alleen bij een bezwaarschrift, elders. Latere bekendmaking alleen als het kerstarrest geen rol speelt (jaar ≥ 2022 of dagtekening na 24-12-2021); een latere bekendmaking verschuift ook de stand op 24-12-2021.
+- **Tijdig beroepschrift** (ontvangen binnen de beroepstermijn) → kanaal en elders.
+- **Tijdige aanvulling** binnen de gestelde termijn → kanaal.
+
+Uitdrukkelijk niet overgeslagen:
+- Elders bij een ander stuk dan bezwaar of beroep. DOC-012 signaleert dat.
+- Kanaal bij een verzoek om ambtshalve vermindering na de bezwaartermijn. Verzending per post vóór het einde van die termijn kan het stuk dan alsnog tot een tijdig bezwaar maken (art. 6:9 lid 2 Awb). Dit kwam uit de gevoeligheidstoets.
+
+**Bewijs (tests/formele-beoordeling.js).** Een gevoeligheidstoets vult voor iedere overgeslagen vraag alle soorten antwoorden in en eist dat de uitkomst gelijk blijft. Onder "uitkomst" valt: assen, markeringen, definitief, toegepaste regels, termijnoordeel, route eerdere procedure, besluitsignalen, bezwaar tijdig/ontvankelijk/voorbarig, onherroepelijkheid, stand kerstarrest en vijfjaarstoets. DOC-011 (informatieve stap) telt niet mee.
+
+**Bekende randgevallen (buiten de toets gelaten, voor vaktechnische validatie).**
+1. *Eerder elders ingediend vóór de dagtekening.* De tool neemt de eerdere datum als indieningsdatum en leest het stuk dan als voorbarig (art. 6:10 Awb). Overslaan geeft hier de gunstiger uitkomst. Vraag: dient art. 6:15 lid 3 Awb alleen de tijdigheid (dan is overslaan juist), of moet de vraag in dit geval toch worden gesteld?
+2. *"Ja, datum onbekend"* bij elders of bekendmaking geeft een markering "aanvullende informatie nodig", ook als het stuk al op de eigen ontvangstdatum tijdig is. Dat is voorzichtigheid van de bestaande logica, geen gevolg van het overslaan. Mogelijke verbetering: het ontbreken van die datum alleen melden als het stuk anders te laat is.
+
+Stap 2 (een algemene gevoeligheidstoets als functie van de tool zelf) is nog niet gebouwd.
+
 ### 4.8 Verwachte uitkomst testcasussen
 
 | # | Casus | Verwachte uitkomst |

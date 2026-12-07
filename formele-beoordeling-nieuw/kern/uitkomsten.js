@@ -94,6 +94,7 @@
     BEREKEND: "Berekend",
     CONCLUSIE: "Juridische conclusie",
     AANNAME: "Aanname (te verifiëren)",
+    NIET_GEVRAAGD: "Niet gevraagd (snelle route)",
   };
 
   FB.uitkomsten = { PROCEDURE, ONTVANKELIJKHEID, INHOUDELIJK, VERMINDERING, TOEGANG, MARKERING, TERMIJN, EERDER_ROUTE, HERKOMST };
