@@ -38,6 +38,9 @@
 
       <div class="period-selector">
         <div class="period-blocks">
+          <button class="period-block" data-period="2016-eerder" aria-expanded="false">
+            <span class="period-years">2016 of eerder</span>
+          </button>
           <button class="period-block" data-period="2017-2020" aria-expanded="false">
             <span class="period-years">2017-2020</span>
           </button>
@@ -47,14 +50,22 @@
           <button class="period-block" data-period="2023-2024" aria-expanded="false">
             <span class="period-years">2023-2024</span>
           </button>
-          <button class="period-block" data-period="2025-2028" aria-expanded="false">
-            <span class="period-years">2025-2028</span>
+          <button class="period-block" data-period="2025-2026" aria-expanded="false">
+            <span class="period-years">2025-2026</span>
+          </button>
+          <button class="period-block" data-period="2027-later" aria-expanded="false">
+            <span class="period-years">2027 of later</span>
           </button>
         </div>
 
         <div class="period-details" id="period-details" hidden>
           <div class="period-explanation" id="period-explanation"></div>
           <div class="year-buttons" id="year-buttons" role="group" aria-label="Belastingjaar"></div>
+          <!-- Jaarinformatie: de cijfers waarmee voor het gekozen jaar wordt gerekend. -->
+          <section class="year-info" id="year-info" aria-labelledby="year-info-title" hidden>
+            <h3 class="year-info-title" id="year-info-title">Jaarinformatie</h3>
+            <dl class="year-info-list" id="year-info-list"></dl>
+          </section>
           <!-- Onzichtbare jaarlijst: de rest van de tool luistert naar deze waarde. -->
           <select id="tax-year" aria-label="Belastingjaar" hidden>
             <option value="" selected>Kies jaar...</option>
@@ -599,7 +610,7 @@
 
         <h2 class="section-heading" id="overbrugging-heading-with-year-2025" hidden></h2>
 
-        <!-- 2025-2028: Formele beoordeling (Overbruggingswet) -->
+        <!-- 2025-2026: Formele beoordeling (Overbruggingswet) -->
         <section class="panel preliminary-panel" id="overbrugging-preliminary-panel-2025" aria-labelledby="overbrugging-preliminary-title-2025" hidden>
           <details class="assessment-disclosure">
             <summary class="panel-heading">

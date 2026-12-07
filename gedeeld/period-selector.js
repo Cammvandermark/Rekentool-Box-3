@@ -5,53 +5,66 @@ const periodDetails = document.getElementById("period-details");
 const periodExplanation = document.getElementById("period-explanation");
 const taxYearSelect = document.getElementById("tax-year");
 
+// De punten van een periode staan in `points`. Ze staan onderaan de
+// Jaarinformatie als "Aandachtspunten", niet in de periodetoelichting.
 const periodData = {
+  // Inhoud volgt nog: nog geen jaren en geen toelichting.
+  "2016-eerder": {
+    years: [],
+    explanation: ""
+  },
   "2017-2020": {
     years: ["2017", "2018", "2019", "2020"],
+    points: [
+      "Check formele toegang: stond de aanslag al onherroepelijk vast op 24 december 2021 (Kerstarrest)",
+      "Zo ja: geen toegang tot Wet rechtsherstel box 3",
+      "Nog niet onherroepelijk: wel toegang tot Wet rechtsherstel box 3 + Tegenbewijsregeling",
+      "Oude methode: Forfaitaire berekening van totale box 3 vermogen",
+      "Wet rechtsherstel box 3: onderscheid vermogen tussen spaargeld, beleggingen en andere bezittingen en schulden."
+    ],
     explanation: `
       <strong>Oude berekeningsmethode + Wet rechtsherstel box 3</strong>
-      <ul>
-        <li>Check formele toegang: stond de aanslag al onherroepelijk vast op 24 december 2021 (Kerstarrest)</li>
-        <li>Zo ja: geen toegang tot Wet rechtsherstel box 3</li>
-        <li>Nog niet onherroepelijk: wel toegang tot Wet rechtsherstel box 3 + Tegenbewijsregeling</li>
-      </ul>
-      <p style="margin: 12px 0 4px;"><strong>Oude methode:</strong> Forfaitaire berekening van <u>totale</u> box 3 vermogen</p>
-      <p style="margin: 12px 0 0;"><strong>Wet rechtsherstel box 3:</strong> onderscheid vermogen tussen spaargeld, beleggingen en andere bezittingen en schulden.</p>
     `
   },
   "2021-2022": {
     years: ["2021", "2022"],
+    points: [
+      "Oude berekeningsmethode + Wet rechtsherstel box 3 vergelijken",
+      "Meest gunstige voor belastingplichtige geldt",
+      "Geen formele toets aan Kerstarrest",
+      "Tegenbewijsregeling van toepassing"
+    ],
     explanation: `
       <strong>Oude berekeningsmethode + Wet rechtsherstel box 3</strong>
-      <ul>
-        <li>Oude berekeningsmethode + Wet rechtsherstel box 3 vergelijken</li>
-        <li>Meest gunstige voor belastingplichtige geldt</li>
-        <li>Geen formele toets aan Kerstarrest</li>
-        <li>Tegenbewijsregeling van toepassing</li>
-      </ul>
     `
   },
   "2023-2024": {
     years: ["2023", "2024"],
+    points: [
+      "Per 1 januari 2023 Overbruggingswet, forfaitaire berekening de standaard",
+      "Geen vergelijking meer met oude berekeningsmethode",
+      "Vermogensverdeling op 1 januari. Rendement blijft fictief",
+      "Tegenbewijsregeling van toepassing"
+    ],
     explanation: `
       <strong>Overbruggingswet</strong>
-      <ul>
-        <li>Per 1 januari 2023 Overbruggingswet, forfaitaire berekening de standaard</li>
-        <li>Geen vergelijking meer met oude berekeningsmethode</li>
-        <li>Vermogensverdeling op 1 januari. Rendement blijft fictief</li>
-        <li>Tegenbewijsregeling van toepassing</li>
-      </ul>
     `
   },
-  "2025-2028": {
+  "2025-2026": {
     years: ["2025", "2026"],
+    points: [
+      "Overbruggingswet van toepassing",
+      "Tegenbewijs via aangifte mogelijk",
+      "Vanaf 2026: eigen gebruik vastgoed bij werkelijk rendement"
+    ],
     explanation: `
       <strong>Overbruggingswet</strong>
-      <ul>
-        <li>Overbruggingswet van toepassing</li>
-        <li>Tegenbewijs via aangifte mogelijk</li>
-      </ul>
     `
+  },
+  // Inhoud volgt nog: nog geen jaren en geen toelichting.
+  "2027-later": {
+    years: [],
+    explanation: ""
   }
 };
 
@@ -79,10 +92,83 @@ function updateYearButtons(years) {
 }
 
 function markSelectedYearButton() {
+  renderYearInfo(taxYearSelect.value);
   if (!yearButtons) return;
   for (const button of yearButtons.querySelectorAll(".year-button")) {
     button.setAttribute("aria-pressed", String(button.dataset.year === taxYearSelect.value));
   }
+}
+
+// Jaarinformatie: toont bij een gekozen jaar de cijfers waarmee wordt gerekend.
+// Alle bedragen en percentages komen uit BOX3_YEAR_DATA (jaargegevens.js).
+const yearInfo = document.getElementById("year-info");
+const yearInfoList = document.getElementById("year-info-list");
+
+function yearInfoRegime(year) {
+  if (year <= 2020) return "Wet rechtsherstel box 3 (alleen bij formele toegang, anders de oude methode)";
+  if (year <= 2022) return "Wet rechtsherstel box 3";
+  return "Overbruggingswet box 3";
+}
+
+function formatYearInfoEuro(value) {
+  return `€${value.toLocaleString("nl-NL")}`;
+}
+
+function formatYearInfoPercentage(value, minimumDecimals) {
+  return `${value.toLocaleString("nl-NL", { minimumFractionDigits: minimumDecimals, maximumFractionDigits: 3 })}%`;
+}
+
+function renderYearInfo(yearValue) {
+  if (!yearInfo || !yearInfoList) return;
+  const year = Number(yearValue);
+  const data = typeof BOX3_YEAR_DATA !== "undefined" ? BOX3_YEAR_DATA[year] : undefined;
+  if (!yearValue || !data) {
+    yearInfo.hidden = true;
+    yearInfoList.replaceChildren();
+    return;
+  }
+
+  const forfaitSuffix = year <= 2022 ? " rechtsherstel" : "";
+  const rows = [
+    ["Wettelijk regime", yearInfoRegime(year)],
+    ["Reguliere vijfjaarsgrens", `31 december ${year + 5}`],
+    ["Heffingsvrij vermogen", formatYearInfoEuro(data.exemption)],
+    ["Box 3-tarief", formatYearInfoPercentage(data.taxRate, 0)],
+    [`Forfait banktegoeden${forfaitSuffix}`, formatYearInfoPercentage(data.reliefSavingsRate, 2)],
+    [`Forfait overige bezittingen${forfaitSuffix}`, formatYearInfoPercentage(data.reliefInvestmentRate, 2)],
+    [`Forfait schulden${forfaitSuffix}`, formatYearInfoPercentage(data.reliefDebtRate, 2)],
+  ];
+
+  yearInfoList.replaceChildren();
+  for (const [label, value] of rows) {
+    const row = document.createElement("div");
+    row.className = "year-info-row";
+    const term = document.createElement("dt");
+    term.textContent = label;
+    const description = document.createElement("dd");
+    description.textContent = value;
+    row.append(term, description);
+    yearInfoList.append(row);
+  }
+
+  const points = periodPointsForYear(String(year));
+  if (points.length > 0) {
+    const row = document.createElement("div");
+    row.className = "year-info-row year-info-points";
+    const term = document.createElement("dt");
+    term.textContent = "Aandachtspunten";
+    const description = document.createElement("dd");
+    const list = document.createElement("ul");
+    for (const point of points) {
+      const item = document.createElement("li");
+      item.textContent = point;
+      list.append(item);
+    }
+    description.append(list);
+    row.append(term, description);
+    yearInfoList.append(row);
+  }
+  yearInfo.hidden = false;
 }
 
 function updateYearOptions(period) {
@@ -101,6 +187,11 @@ function updateYearOptions(period) {
   });
 }
 
+function periodPointsForYear(year) {
+  const period = Object.keys(periodData).find((key) => periodData[key].years.includes(year));
+  return period ? periodData[period].points || [] : [];
+}
+
 function showPeriodDetails(period) {
   const data = periodData[period];
   periodExplanation.innerHTML = data.explanation;
@@ -109,6 +200,7 @@ function showPeriodDetails(period) {
   // Update year dropdown
   updateYearOptions(period);
   taxYearSelect.value = "";
+  renderYearInfo("");
   
   // HIDE all preliminary panels when switching to a new period (before year is selected)
   const preliminaryPanel = document.getElementById("preliminary-panel");
@@ -196,6 +288,7 @@ function hidePeriodDetails() {
   periodDetails.hidden = true;
   taxYearSelect.innerHTML = '<option value="" selected>Kies jaar...</option>';
   taxYearSelect.value = "";
+  renderYearInfo("");
 }
 
 // Event listeners for period blocks

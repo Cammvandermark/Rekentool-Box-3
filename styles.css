@@ -23,7 +23,7 @@ button, input, select { font: inherit; }
 .topbar-year-select { display: flex; align-items: center; gap: 10px; margin: 14px 0 0; }
 .topbar-year-select select { min-width: 150px; }
 .period-selector { margin: 20px 0; }
-.period-blocks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+.period-blocks { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin-bottom: 20px; }
 .period-block { padding: 16px 12px; border: 2px solid var(--line); border-radius: 6px; background: white; cursor: pointer; font-size: 14px; font-weight: 600; color: var(--ink); transition: all 0.2s ease; }
 .period-block:hover { border-color: var(--accent); background: #f9fafb; }
 .period-block[aria-expanded="true"] { border-color: var(--accent); background: #e8f0f5; color: var(--accent); }
@@ -33,6 +33,16 @@ button, input, select { font: inherit; }
 .period-explanation { margin-bottom: 16px; color: var(--ink); font-size: 13px; line-height: 1.6; }
 .period-explanation ul { margin: 8px 0; padding-left: 20px; }
 .period-explanation li { margin: 4px 0; }
+.year-info { margin-top: 16px; padding: 14px 16px; background: white; border: 1px solid var(--line); border-radius: 6px; }
+.year-info-title { margin: 0 0 10px; font-size: 14px; font-weight: 700; color: var(--ink); }
+.year-info-list { margin: 0; display: grid; gap: 6px; font-size: 13px; }
+.year-info-row { display: grid; grid-template-columns: minmax(180px, 280px) 1fr; gap: 12px; }
+.year-info-row dt { color: var(--muted); }
+.year-info-row dd { margin: 0; color: var(--ink); font-weight: 600; }
+.year-info-points { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
+.year-info-points ul { margin: 0; padding-left: 18px; }
+.year-info-points li { margin: 0 0 4px; font-weight: 400; }
+@media (max-width: 450px) { .year-info-row { grid-template-columns: 1fr; gap: 0; } }
 .topbar-label, .footer { color: var(--muted); font-size: 10px; letter-spacing: .65px; }
 .topbar-label { margin-left: auto; }
 .page-heading { display: flex; justify-content: space-between; align-items: end; margin: 37px 0 20px; }
