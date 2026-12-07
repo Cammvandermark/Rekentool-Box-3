@@ -253,6 +253,82 @@ Algemeen in deze fase: de motor geeft **nooit een definitieve afwijzing of niet-
 
 Nog vaktechnisch te valideren: de behandelroute na een uitnodiging (EP-060); de rechtsgevolgen van intrekking van een verzoek voor de termijn (EP-041); of een eerder tijdig verzoek dat nog loopt een na de grens ontvangen aanvulling volledig dekt (EP-001).
 
+### 4.7a Vraag 3 — aanslagstatus en aanslaggegevens (december 2026, regelset 2026.12-3)
+
+Doel: vaststellen welke aanslagen en beschikkingen er voor het jaar zijn, tegen welk besluit het document mogelijk is gericht en welke formele termijnen relevant zijn. **Alleen feiten en voorlopige signaleringen**, geen definitief juridisch oordeel.
+
+**Vraag 3** ("Wat is de huidige aanslagstatus?") heeft zeven opties. De vraag-id blijft `aanslag`. De indeling voor de bestaande regels (`a.aanslag`) is:
+
+| Status | `a.aanslag` | Vervolgvragen |
+|---|---|---|
+| Nog geen aangifte ingediend | geen (definitief bij een ambtshalve aanslag) | uitgenodigd, ambtshalve aanslag, aangiftetermijn verstreken, uitstel |
+| Aangifte ingediend, nog geen aanslag | geen | ontvangstdatum aangifte (niet gevraagd als het document de aangifte zelf is), gewijzigde aangifte, in behandeling |
+| Alleen voorlopige aanslag | voorlopig | dagtekening, eerder herzien, herzieningsverzoek, beslist, inmiddels definitief |
+| Definitieve aanslag | definitief | dagtekening, bekendmaking (bestaande vragen), eerder bezwaar (bestaande vraag), aanslag verminderd (ja → vervolgvragen 3.6), andere besluiten |
+| Navorderingsaanslag | definitief (oorspronkelijke aanslag) | dagtekening oorspronkelijke aanslag, dagtekening, bekendmaking, meerdere, box 3 en bezwaar van de navordering |
+| Aanslag reeds verminderd | definitief (oorspronkelijke aanslag) | dagtekening verminderingsbeschikking, aanleiding (7 opties), omvang, geschil, afzonderlijke beschikking |
+| Onbekend | onbekend | geen; "Onvoldoende gegevens … Aanvullend dossieronderzoek noodzakelijk." |
+
+De oude waarde `geen` (uit eerdere dossiers) wordt in de logica nog als "geen aanslag" gelezen, maar de vragenlijst vraagt de status opnieuw (`vervallen`). Een eerder verzoek om ambtshalve vermindering wordt niet opnieuw gevraagd: die vraag staat al bij vraag 2 of na aanslag en bezwaar.
+
+**Besluitenregister** (kern/besluiten.js). Ieder besluit is een afzonderlijk object met id, jaar, soort, kenmerk, dagtekening, bekendmaking, ontvangst van een eerder rechtsmiddel, procedurestatus, relatie en voor bezwaar vatbaar (ja/nee/onbekend/nader). Daarbij komen berekend de termijn en uiterste datum. Er zijn twee herkomsten:
+- `vraag`: afgeleid uit vraag 2 en 3 (oorspronkelijke aanslag, voorlopige aanslag, navordering, vermindering, beschikking op een eerder verzoek, uitspraak op bezwaar). Wijzigen gaat via de vragen.
+- `register`: met 'Besluit toevoegen' (`feiten.besluiten`); te wijzigen en te verwijderen.
+
+Een geregistreerd besluit van een ander jaar, met onmogelijke datums of met een dubbele registratie wordt gesignaleerd (AS-080) en telt niet mee.
+
+**Termijn per besluit.** Bezwaartermijn: zes weken vanaf de dag na dagtekening of latere bekendmaking (art. 22j AWR, art. 6:7 Awb), verlengd met de Algemene termijnenwet. Beroepstermijn na een uitspraak op bezwaar: art. 26c AWR. Een termijn wordt alleen toegepast als het besluit voor bezwaar vatbaar is (standaard per soort, overschrijfbaar). Een voorlopige aanslag krijgt geen bezwaartermijn (herzieningsroute, art. 9.5 Wet IB). Een verminderingsbeschikking en een rechtsherstelbeschikking zijn standaard "nader te beoordelen" en krijgen dan geen termijn. De tijdigheid van het document gebruikt dezelfde functie als vraag 2 (`tijdigheid`: zevendagenregel, kanaal, indiening elders).
+
+**Signalering per besluit** (kleur en code):
+
+| Kleur | Code | Betekenis |
+|---|---|---|
+| groen | BINNEN, BINNEN_POST, LOOPT, BINNEN_ANDER_BESLUIT | binnen de reguliere termijn (bij post: indien terpostbezorging en verzenddatum vaststaan) |
+| oranje | VERSTREKEN | termijn verstreken; tijdigheid/verschoonbaarheid; binnen de vijfjaarsgrens: ambtshalve route; daarna: eerdere procedures en uitzonderingen |
+| geel | GEGEVENS, NADER, LOPEND, VOOR_DAGTEKENING | gegevens ontbreken, vatbaarheid nader te beoordelen, lopend bezwaar/beroep, document vóór de dagtekening |
+| grijs | NIET_VATBAAR, VERSTREKEN_ANDER_BESLUIT, VERSTREKEN_GEEN_DOCUMENT, ONVERENIGBAAR | niet van toepassing of onbekend |
+
+**Tegen welk besluit?** Bij twee of meer relevante besluiten en een document dat zich tegen een besluit kan richten (bezwaarschrift, OWR, verzoek, brief) volgt de vraag `doelBesluit`. Opties: ieder besluit, meerdere besluiten, geen specifiek besluit, onduidelijk. Na de vijfjaarsgrens telt de beschikking op een eerder verzoek niet mee, omdat vraag 2.G (bedoeling) dat al vaststelt. Kiest de behandelaar een ander besluit dan de oorspronkelijke aanslag, dan wordt het document niet als bezwaar tegen die aanslag gelezen (AS-045, `sluitUit` van de regels over de oorspronkelijke aanslag). Een keuze voor een verwijderd besluit vervalt bij het opschonen.
+
+**Regels** (regels/aanslagstatus.js):
+
+| Regel | Situatie | Voorlopige signalering | Markering |
+|---|---|---|---|
+| AS-001 | Geen aangifte, geen aanslag | Behandeling binnen aangifte- of aanslagregeling onderzoeken | — |
+| AS-002 | Geen aangifte, wel ambtshalve aanslag | Als definitieve aanslag geregistreerd; bezwaarroute onderzoeken | — |
+| AS-010 | Aangifte, geen aanslag | Mogelijke verwerking binnen aanslagregeling | — |
+| AS-020 | Alleen voorlopige aanslag | Herzieningsroute onderzoeken; geen bezwaarprocedure definitieve aanslag | — |
+| AS-021 | Voorlopig, maar inmiddels definitief | Status controleren | juridische controle |
+| AS-031 | Besluit: binnen termijn | Mogelijke bezwaarroute (navordering: tegen navorderingsaanslag) | — |
+| AS-032 | Besluit: termijn verstreken | Tijdigheid en verschoonbaarheid; ambtshalve route of eerdere procedures | — |
+| AS-033 | Besluit: termijn niet vast te stellen | Geen definitieve termijnberekening | vaktechnisch bij nader |
+| AS-034 | Lopend bezwaar of beroep | Mogelijke aanvulling op bestaand bezwaar | — |
+| AS-040 | Navorderingsaanslag | Termijnen afzonderlijk; geen heropening oorspronkelijke termijn | — |
+| AS-041 | Navordering zonder box 3 | Reikwijdte bezwaar onderzoeken | juridische controle, vaktechnisch |
+| AS-042 | Meerdere navorderingen | Iedere aanslag afzonderlijk registreren | ontbrekend zolang niet geregistreerd |
+| AS-045 | Document tegen ander besluit | Route via afzonderlijk besluit | voorlopig |
+| AS-050 | Aanslag verminderd | Grondslag en rechtsmiddelen onderzoeken; geen heropening | voorlopig (+ vaktechnisch bij rechtsherstel/tegenbewijs) |
+| AS-051 | Volledig toegewezen verzoek, later OWR | Bijzondere box 3-route en bedoeling onderzoeken | voorlopig, vaktechnisch |
+| AS-060 | Status onbekend | Aanvullend dossieronderzoek | aanvullende informatie, voorlopig |
+| AS-070 | Meerdere besluiten | Vaststellen tegen welk besluit; bij onduidelijk/meerdere/geen: nadere kwalificatie | juridische controle, voorlopig |
+| AS-080 | Onverenigbare of dubbele besluitgegevens | Signaal; telt niet mee | — |
+
+**Gevalideerd aan de wettekst (07-12-2026).** Gelezen in de geconsolideerde teksten uit de repository officiële overheidspublicaties: AWR per 01-10-2026, Awb per 10-11-2026, Wet IB 2001 per 21-02-2026, Wet rechtsherstel box 3 per 19-07-2025 en het Besluit rechtsherstel box 3 (versie 01-07-2022).
+- **Verminderingsbeschikking.** Art. 9.6 lid 5 Wet IB geeft alleen een voor bezwaar vatbare beschikking als een verzoek geheel of gedeeltelijk wordt afgewezen. Daaruit volgt:
+  - gedeeltelijk toegewezen: bezwaar, zes weken;
+  - volledig toegewezen of zonder verzoek: geen voor bezwaar vatbare beschikking;
+  - vermindering bij uitspraak op bezwaar: beroep (art. 26 en 26c AWR).
+  Een uitdrukkelijk antwoord van de behandelaar gaat voor.
+- **Box 3-rechtsherstel.** De Wet rechtsherstel box 3 bevat geen eigen bezwaar- of termijnbepalingen. Volgens het Besluit rechtsherstel box 3 (doelgroep 1 en 2) is het besluit tot vermindering of tot het niet bieden van rechtsherstel niet voor bezwaar vatbaar; de route is een verzoek om ambtshalve vermindering, met bezwaar tegen de afwijzing daarvan.
+- **Afwijzing van een herzieningsverzoek** (nieuwe besluitsoort). Art. 9.5 lid 2 Wet IB: bezwaar kan tot en met de dagtekening van de aanslag waarmee de voorlopige aanslag wordt verrekend. Dus geen zeswekentermijn, en de Algemene termijnenwet is niet toegepast. Art. 9.5 lid 3 bevestigt dat een voorlopige aanslag niet voor bezwaar vatbaar is.
+- **Art. 22j AWR** (aanslagbiljet, ook een navorderingsaanslag) en **art. 26 lid 1 AWR** (beroep alleen tegen een aanslag of een voor bezwaar vatbare beschikking) bevestigen de afzonderlijke termijnen per aanslag en beschikking.
+
+**Nog vaktechnisch te valideren:**
+- reikwijdte van een bezwaar tegen een navorderingsaanslag zonder box 3-correctie (AS-041; volgt niet uit de wettekst, maar uit jurisprudentie);
+- route na een volledig toegewezen verzoek gevolgd door een OWR (AS-051; uitvoeringsbeleid);
+- vermindering na tegenbewijs en na uitvoering van een rechterlijke uitspraak (blijft "nader te beoordelen");
+- of het Besluit rechtsherstel box 3 na 01-07-2022 is gewijzigd of aangevuld.
+
 ### 4.8 Verwachte uitkomst testcasussen
 
 | # | Casus | Verwachte uitkomst |
@@ -386,6 +462,9 @@ Gewone scripts met `defer`, geen modules en geen buildstap. Zo blijft alles werk
 | `regels/algemeen.js` | ALG-regels |
 | `regels/document.js` | DOC-regels per documentsoort (§4.7) |
 | `regels/eerdere-procedure.js` | EP-regels: eerder verzoek en eerdere procedure (§4.7) |
+| `kern/besluiten.js` | Besluiten per jaar, termijn en signalering per besluit (§4.7a) |
+| `regels/aanslagstatus.js` | AS-regels: vraag 3, aanslagstatus en aanslaggegevens (§4.7a) |
+| `ui/besluiten.js` | Informatiepaneel aanslaggegevens en besluitenregister (§4.7a) |
 | `regels/blok-*.js` | F17-, F21-, F23- en F26-regels plus vraag A van de OWR per blok |
 | `2017/jaar.js` … `2026/jaar.js` | Jaarparameters en eventuele jaarspecifieke regels |
 | `ui/vragen.js` | Vraagdefinities en zichtbaarheid (stap voor stap) |

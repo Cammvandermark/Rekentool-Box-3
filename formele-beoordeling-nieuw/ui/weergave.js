@@ -14,6 +14,8 @@
 
   let feiten = {};
   let geopend = null;
+  // Besluitenregister: welk besluit wordt bewerkt ('nieuw' of een id) en de conceptwaarden.
+  let besluitStaat = { bewerk: null, concept: null };
   let vorigeVolgende = null;
 
   // ── Opslag ──────────────────────────────────────────────────────────────
@@ -94,13 +96,15 @@
     const fouten = new Map(r.fouten.map((fout) => [fout.id, fout.melding]));
     const html = [];
     let groep = null;
-    for (const { vraag, beantwoord } of lijst) {
+    for (const { vraag: definitie, beantwoord } of lijst) {
+      // Vraagtekst en keuzes kunnen afhangen van eerdere antwoorden (bijv. de besluiten).
+      const vraag = { ...definitie, vraag: FB.vragen.tekstVan(definitie, schoon, a), opties: FB.vragen.optiesVan(definitie, schoon, a) };
       if (vraag.groep !== groep) {
         groep = vraag.groep;
         if (!["Dossier", "Aanslag", "Ontvangen stuk"].includes(groep)) html.push(`<h3 class="fb-groep">${esc(groep)}</h3>`);
       }
       const klassen = ["fb-vraag"];
-      if (vraag === volgende) klassen.push("fb-volgende");
+      if (definitie === volgende) klassen.push("fb-volgende");
       if (ontbreekt.has(vraag.id)) klassen.push("fb-ontbreekt");
       if (fouten.has(vraag.id)) klassen.push("fb-fout");
       const na = beantwoord && vraag.na ? vraag.na(a) : "";
@@ -139,7 +143,9 @@
     const rijen = [];
     const rij = (label, waarde, klein = "") => rijen.push(`<dt>${esc(label)}</dt><dd>${esc(waarde)}${klein ? `<small>${esc(klein)}</small>` : ""}</dd>`);
     rij("Belastingjaar", r.jaar || "—");
-    rij("Aanslag", { geen: "nog geen", voorlopig: "voorlopig", definitief: "definitief", onbekend: "onbekend" }[a.aanslag]);
+    rij("Aanslag", { "geen-aangifte": a.ambtshalveAanslag ? "ambtshalve vastgesteld" : "nog geen aangifte", aangifte: "aangifte ingediend, nog geen aanslag", geen: "nog geen", voorlopig: "voorlopig", definitief: "definitief", navordering: "navorderingsaanslag", verminderd: "verminderd", onbekend: "onbekend" }[a.aanslagStatus]);
+    const telt = (a.besluiten || []).filter((b) => b.telt);
+    if (telt.length > 1) rij("Besluiten", `${telt.length} geregistreerd`, "zie Aanslaggegevens en termijnen");
     if (a.definitief) {
       rij("Dagtekening", fmt(a.dagtekening));
       if (a.bezwaarTermijn) rij("Bezwaartermijn", `t/m ${fmt(a.bezwaarTermijn.einde)}`, "berekend");
@@ -181,7 +187,7 @@
     const a = r.afgeleid;
     const delen = [];
     if (r.jaar) delen.push(`Belastingjaar ${r.jaar}`);
-    delen.push({ geen: "nog geen aanslag", voorlopig: "voorlopige aanslag", definitief: "definitieve aanslag", onbekend: "aanslag onbekend" }[a.aanslag]);
+    delen.push({ "geen-aangifte": a.ambtshalveAanslag ? "ambtshalve aanslag" : "nog geen aangifte", aangifte: "aangifte, nog geen aanslag", geen: "nog geen aanslag", voorlopig: "voorlopige aanslag", definitief: "definitieve aanslag", navordering: "navorderingsaanslag", verminderd: "aanslag verminderd", onbekend: "aanslag onbekend" }[a.aanslagStatus]);
     if (a.definitief) {
       if (a.bezwaar.viaKwalificatie) delen.push("stuk binnen de termijn = bezwaar");
       else if (a.bezwaar.viaDocument) delen.push(a.bezwaar.tijdig === false ? "te laat bezwaarschrift ontvangen" : "bezwaarschrift ontvangen");
@@ -311,8 +317,13 @@
   // ── Hoofdlus ───────────────────────────────────────────────────────────
   let laatste = null;
   // Alles behalve de vragenlijst bijwerken (gebruikt tijdens het typen in een datumveld).
+  function renderBesluiten(r) {
+    $("#fb-besluiten").innerHTML = FB.besluitenScherm.html(r, besluitStaat);
+  }
+
   function renderUitkomst(r) {
     renderDossier(r);
+    if (!besluitStaat.bewerk) renderBesluiten(r);
     renderPad(r);
     renderSamenvatting(r);
     renderOwr(r);
@@ -352,6 +363,7 @@
     laatste = r;
     const volgende = renderVragen(schoon, r);
     renderDossier(r);
+    renderBesluiten(r);
     renderPad(r);
     renderSamenvatting(r);
     renderOwr(r);
@@ -449,10 +461,55 @@
       }
     });
 
+    // ── Besluitenregister ──
+    $("#fb-besluiten").addEventListener("click", (event) => {
+      const doel = event.target;
+      if (doel.closest("[data-besluit-toevoegen]")) {
+        besluitStaat = { bewerk: "nieuw", concept: FB.besluiten.leegBesluit(Number(feiten.jaar) || "") };
+        render();
+        document.querySelector("[data-besluit-form] select")?.focus();
+        return;
+      }
+      const bewerk = doel.closest("[data-besluit-bewerk]");
+      if (bewerk) {
+        const item = (feiten.besluiten || []).find((b) => b.id === bewerk.dataset.besluitBewerk);
+        if (item) {
+          besluitStaat = { bewerk: item.id, concept: { ...item } };
+          render();
+        }
+        return;
+      }
+      const verwijder = doel.closest("[data-besluit-verwijder]");
+      if (verwijder) {
+        if (!window.confirm("Dit besluit verwijderen? De bijbehorende termijnsignalering vervalt.")) return;
+        feiten.besluiten = (feiten.besluiten || []).filter((b) => b.id !== verwijder.dataset.besluitVerwijder);
+        if (!feiten.besluiten.length) delete feiten.besluiten;
+        besluitStaat = { bewerk: null, concept: null };
+        bewaar();
+        render();
+        return;
+      }
+      if (doel.closest("[data-besluit-annuleer]")) {
+        besluitStaat = { bewerk: null, concept: null };
+        render();
+        return;
+      }
+      if (doel.closest("[data-besluit-opslaan]")) {
+        const form = doel.closest("[data-besluit-form]");
+        const waarden = { ...besluitStaat.concept, ...FB.besluitenScherm.lees(form) };
+        const lijst = (feiten.besluiten || []).filter((b) => b.id !== waarden.id);
+        feiten.besluiten = [...lijst, waarden];
+        besluitStaat = { bewerk: null, concept: null };
+        bewaar();
+        render();
+      }
+    });
+
     $("#fb-nieuw").addEventListener("click", () => {
       if (Object.keys(feiten).length && !window.confirm("De huidige invoer wissen en een nieuw dossier beginnen?")) return;
       feiten = {};
       geopend = null;
+      besluitStaat = { bewerk: null, concept: null };
       bewaar();
       render();
     });

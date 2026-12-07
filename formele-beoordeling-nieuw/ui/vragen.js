@@ -16,7 +16,9 @@
     { waarde: "?", label: "Onbekend" },
   ];
   const k = (f, id) => FB.feiten.keuze(f, id);
-  const definitief = (f) => k(f, "aanslag") === "definitief";
+  // Definitieve aanslag aanwezig (ook bij navordering, vermindering of een ambtshalve
+  // vastgestelde aanslag): afgeleid in kern/feiten.js.
+  const definitief = (f, a) => Boolean(a?.definitief);
   // Het ontvangen document (afgeleid in kern/feiten.js).
   const heeftDocument = (f, a) => Boolean(a.document?.aanwezig);
   const tijdigTekst = (t) => (t?.tijdig === true ? (t.viaPost ? "Tijdig: per post verzonden vóór het einde en binnen een week ontvangen (art. 6:9 lid 2 Awb)." : "Binnen de termijn ontvangen.") : t?.tijdig === false ? "Na het einde van de termijn ontvangen." : "");
@@ -71,6 +73,84 @@
       .map((vraag) => ({ ...vraag, groep: naGrens ? EERDER : "Ontvangen stuk", toon: (f, a) => opDezePlaats(a) && vraag.toon(f, a) }));
   }
 
+  // ── Vraag 3: aanslagstatus en aanslaggegevens ──────────────────────────────
+  // Er kunnen meerdere aanslagen en beschikkingen naast elkaar bestaan: de gekozen
+  // status sluit andere besluiten niet uit (zie het besluitenregister, kern/besluiten.js).
+  const A = "Aanslag";
+  const status = (f, ...waarden) => waarden.includes(k(f, "aanslag"));
+  const verminderingBlok = (f, a) => Boolean(a?.verminderingBlok);
+  const eindeBesluit = (label, besluitId) => (a) => {
+    const b = a.besluiten?.find((item) => item.id === besluitId);
+    if (!b?.termijn?.einde) return "";
+    return `${label}: ${FB.datum.formatteerMetDag(b.termijn.einde)}${b.termijn.startBron === "bekendmaking" ? `, gerekend vanaf de bekendmaking op ${FB.datum.formatteer(b.termijn.start)}` : ""}${b.termijn.verschoven ? " (verlengd, Algemene termijnenwet)" : ""}`;
+  };
+  const eindeNav = eindeBesluit("Einde bezwaartermijn navorderingsaanslag", "navordering");
+  const eindeVermindering = eindeBesluit("Einde bezwaartermijn verminderingsbeschikking", "vermindering");
+  const oorspronkelijk = (f) => (status(f, "navordering", "verminderd") ? "oorspronkelijke " : "");
+  const AANSLAG_VRAGEN = [
+    { id: "aanslag", groep: A, type: "keuze", vraag: "Wat is de huidige aanslagstatus?", hulp: "Meerdere aanslagen en beschikkingen kunnen naast elkaar bestaan. Kies de status die nu bepalend is; andere besluiten kunt u registreren in het besluitenregister.", opties: [
+      { waarde: "geen-aangifte", label: "Nog geen aangifte ingediend" },
+      { waarde: "aangifte", label: "Aangifte ingediend, nog geen aanslag opgelegd" },
+      { waarde: "voorlopig", label: "Alleen voorlopige aanslag opgelegd" },
+      { waarde: "definitief", label: "Definitieve aanslag opgelegd" },
+      { waarde: "navordering", label: "Navorderingsaanslag opgelegd" },
+      { waarde: "verminderd", label: "Aanslag reeds verminderd" },
+      { waarde: "?", label: "Onbekend" },
+    ], vervallen: ["geen"], na: (a) => (a.aanslagStatus === "onbekend" ? "Onvoldoende gegevens om de toepasselijke formele behandelroute en termijnen vast te stellen. Aanvullend dossieronderzoek noodzakelijk." : "") },
+
+    // 3.1 Nog geen aangifte ingediend
+    { id: "aangifteUitgenodigd", groep: A, type: "keuze", vraag: "Is de belastingplichtige uitgenodigd om aangifte te doen?", opties: JA_NEE, toon: (f) => status(f, "geen-aangifte") },
+    { id: "ambtshalveAanslag", groep: A, type: "keuze", vraag: "Is er een ambtshalve vastgestelde aanslag opgelegd?", hulp: "Zo ja, dan wordt die als definitieve aanslag geregistreerd en volgen de vragen over dagtekening en bezwaar.", opties: JA_NEE, toon: (f) => status(f, "geen-aangifte") },
+    { id: "aangiftetermijnVerstreken", groep: A, type: "keuze", vraag: "Is de aangiftetermijn verstreken?", opties: JA_NEE, toon: (f) => status(f, "geen-aangifte") && k(f, "ambtshalveAanslag") !== "ja" },
+    { id: "aangifteUitstel", groep: A, type: "keuze", vraag: "Is er uitstel verleend voor het doen van aangifte?", opties: JA_NEE, toon: (f) => status(f, "geen-aangifte") && k(f, "ambtshalveAanslag") !== "ja" },
+
+    // 3.2 Aangifte ingediend, nog geen aanslag
+    { id: "aangifteOntvangst", groep: A, type: "datum", vraag: "Ontvangstdatum van de aangifte", toon: (f, a) => status(f, "aangifte") && !["aangifte", "gewijzigde-aangifte"].includes(a.documentsoort) },
+    { id: "gewijzigdeAangifte", groep: A, type: "keuze", vraag: "Is er een gewijzigde aangifte ingediend?", opties: JA_NEE, toon: (f, a) => status(f, "aangifte") && a.documentsoort !== "gewijzigde-aangifte" },
+    { id: "aangifteInBehandeling", groep: A, type: "keuze", vraag: "Is de aangifte nog in behandeling?", opties: JA_NEE, toon: (f) => status(f, "aangifte") },
+
+    // 3.3 Alleen voorlopige aanslag
+    { id: "voorlopigDagtekening", groep: A, type: "datum", vraag: "Dagtekening van de voorlopige aanslag", toon: (f) => status(f, "voorlopig") },
+    { id: "voorlopigHerzien", groep: A, type: "keuze", vraag: "Is de voorlopige aanslag eerder herzien?", opties: JA_NEE, toon: (f) => status(f, "voorlopig") },
+    { id: "herzieningVerzocht", groep: A, type: "keuze", vraag: "Is er eerder een verzoek om herziening ingediend?", opties: JA_NEE, toon: (f) => status(f, "voorlopig") },
+    { id: "herzieningBeslist", groep: A, type: "keuze", vraag: "Is op dat verzoek om herziening al beslist?", opties: JA_NEE, toon: (f) => status(f, "voorlopig") && k(f, "herzieningVerzocht") === "ja" },
+    { id: "alsnogDefinitief", groep: A, type: "keuze", vraag: "Is er inmiddels ook een definitieve aanslag opgelegd?", opties: JA_NEE, toon: (f) => status(f, "voorlopig") },
+
+    // 3.4 Definitieve aanslag (ook de oorspronkelijke aanslag bij 3.5 en 3.6)
+    { id: "dagtekening", groep: A, type: "datum", vraag: (f) => `Dagtekening van de ${oorspronkelijk(f)}definitieve aanslag`, toon: definitief, na: eindeBezwaar },
+    { id: "uitreikingLater", groep: A, type: "keuze", vraag: (f) => `Is de ${oorspronkelijk(f)}aanslag later bekendgemaakt (uitgereikt of verzonden) dan de dagtekening?`, hulp: "Art. 22j AWR: dan begint de bezwaartermijn later.", opties: JA_NEE, toon: definitief },
+    { id: "uitreikingDatum", groep: A, type: "datum", vraag: "Datum van bekendmaking (uitreiking of verzending)", toon: (f, a) => definitief(f, a) && k(f, "uitreikingLater") === "ja", na: eindeBezwaar },
+
+    // 3.5 Navorderingsaanslag (termijnen afzonderlijk van de oorspronkelijke aanslag)
+    { id: "navDagtekening", groep: A, type: "datum", vraag: "Dagtekening van de navorderingsaanslag", toon: (f) => status(f, "navordering"), na: eindeNav },
+    { id: "navLater", groep: A, type: "keuze", vraag: "Is de navorderingsaanslag later bekendgemaakt dan de dagtekening?", hulp: "Art. 22j AWR: dan begint de bezwaartermijn tegen de navorderingsaanslag later.", opties: JA_NEE, toon: (f) => status(f, "navordering") },
+    { id: "navBekendmaking", groep: A, type: "datum", vraag: "Datum van bekendmaking van de navorderingsaanslag", toon: (f) => status(f, "navordering") && k(f, "navLater") === "ja", na: eindeNav },
+    { id: "navMeerdere", groep: A, type: "keuze", vraag: "Zijn er meerdere navorderingsaanslagen?", hulp: "Registreer dan iedere navorderingsaanslag afzonderlijk in het besluitenregister.", opties: JA_NEE, toon: (f) => status(f, "navordering") },
+    { id: "navBox3", groep: A, type: "keuze", vraag: "Heeft de navordering betrekking op box 3?", opties: JA_NEE, toon: (f) => status(f, "navordering") },
+    { id: "navBezwaar", groep: A, type: "keuze", vraag: "Is er bezwaar gemaakt tegen de navorderingsaanslag?", opties: [{ waarde: "nee", label: "Nee" }, { waarde: "loopt", label: "Ja, bezwaar loopt nog" }, { waarde: "afgerond", label: "Ja, uitspraak op bezwaar gedaan" }, { waarde: "?", label: "Onbekend" }], toon: (f) => status(f, "navordering") },
+
+    // 3.6 Aanslag reeds verminderd
+    { id: "aanslagVerminderd", groep: A, type: "keuze", vraag: "Is de aanslag inmiddels verminderd?", opties: JA_NEE, toon: (f, a) => status(f, "definitief") && definitief(f, a) },
+    { id: "verminderingDagtekening", groep: A, type: "datum", vraag: "Dagtekening van de verminderingsbeschikking", toon: verminderingBlok, na: eindeVermindering },
+    { id: "verminderingAanleiding", groep: A, type: "keuze", vraag: "Wat was de aanleiding voor de vermindering?", opties: [
+      { waarde: "uitspraak-bezwaar", label: "Uitspraak op bezwaar" }, { waarde: "ambtshalve", label: "Ambtshalve vermindering" },
+      { waarde: "rechtsherstel", label: "Box 3-rechtsherstel" }, { waarde: "tegenbewijs", label: "Tegenbewijs werkelijk rendement" },
+      { waarde: "rechter", label: "Uitvoering rechterlijke uitspraak" }, { waarde: "overig", label: "Overige aanleiding" }, { waarde: "?", label: "Onbekend" },
+    ], toon: verminderingBlok },
+    { id: "verminderingOmvang", groep: A, type: "keuze", vraag: "Is de vermindering volledig of gedeeltelijk tegemoetgekomen aan het eerdere verzoek?", opties: [{ waarde: "volledig", label: "Volledig" }, { waarde: "gedeeltelijk", label: "Gedeeltelijk" }, { waarde: "geen-verzoek", label: "Er was geen verzoek" }, { waarde: "?", label: "Onbekend" }], toon: verminderingBlok },
+    { id: "verminderingGeschil", groep: A, type: "keuze", vraag: "Is er nog een geschil over de vermindering?", opties: JA_NEE, toon: verminderingBlok },
+    { id: "verminderingBeschikking", groep: A, type: "keuze", vraag: "Is er een afzonderlijke voor bezwaar vatbare beschikking afgegeven?", opties: JA_NEE, toon: verminderingBlok },
+
+    // Andere besluiten (besluitenregister)
+    { id: "andereBesluiten", groep: A, type: "keuze", vraag: "Zijn er andere relevante aanslagen of beschikkingen aanwezig?", hulp: "Bijvoorbeeld een herziene voorlopige aanslag, een (tweede) navorderingsaanslag of een beschikking op een verzoek.", opties: JA_NEE, toon: (f, a) => status(f, "voorlopig", "definitief", "navordering", "verminderd") || Boolean(a.ambtshalveAanslag), na: (a) => (a.aanslaggegevens?.andere === "ja" ? "Registreer ieder besluit met 'Besluit toevoegen' in het besluitenregister onder de vragen." : "") },
+
+    // 5. Tegen welk besluit is het document gericht?
+    { id: "doelBesluit", groep: A, type: "keuze", vraag: "Op welk besluit heeft het ontvangen document betrekking?", hulp: "Baseer dit op de inhoud van het document, niet uitsluitend op de titel (art. 6:5 Awb).", opties: (f, a) => [
+      ...FB.besluiten.relevant(a).map((b) => ({ waarde: `b:${b.id}`, label: `${b.label}${b.dagtekening ? ` (${FB.datum.formatteer(b.dagtekening)})` : ""}${b.kenmerk ? ` · ${b.kenmerk}` : ""}` })),
+      { waarde: "meerdere", label: "Meerdere besluiten" }, { waarde: "geen", label: "Geen specifiek besluit" }, { waarde: "?", label: "Onduidelijk" },
+    ], toon: (f, a) => Boolean(a.doelVraag) },
+  ];
+
   const VRAGEN = [
     // ── Dossier ──
     { id: "kenmerk", groep: "Dossier", type: "tekst", optioneel: true, vraag: "Casus" },
@@ -94,15 +174,12 @@
     // Na een OWR, verzoek of aanvulling ná de reguliere vijfjaarsgrens (zie `bepaalEerder`).
     ...eerderBlok(true),
 
-    // ── Aanslag ──
-    { id: "aanslag", groep: "Aanslag", type: "keuze", vraag: "Welke aanslag is opgelegd?", opties: [{ waarde: "geen", label: "Nog geen aanslag" }, { waarde: "voorlopig", label: "Alleen een voorlopige aanslag" }, { waarde: "definitief", label: "Definitieve aanslag" }], geenOnbekend: true },
-    { id: "dagtekening", groep: "Aanslag", type: "datum", geenOnbekend: true, vraag: "Dagtekening van de definitieve aanslag", toon: definitief, na: eindeBezwaar },
-    { id: "uitreikingLater", groep: "Aanslag", type: "keuze", vraag: "Is het aanslagbiljet later uitgereikt of verzonden dan de dagtekening?", hulp: "Art. 22j AWR: dan begint de bezwaartermijn later.", opties: JA_NEE, toon: definitief },
-    { id: "uitreikingDatum", groep: "Aanslag", type: "datum", vraag: "Datum van uitreiking of verzending", toon: (f) => definitief(f) && k(f, "uitreikingLater") === "ja", na: eindeBezwaar },
+    // ── Vraag 3: aanslagstatus en aanslaggegevens ──
+    ...AANSLAG_VRAGEN,
 
     // ── Bezwaar ──
     { id: "bezwaar", groep: "Bezwaar en beroep", type: "keuze", vraag: "Is eerder (vóór het nu ontvangen stuk) bezwaar gemaakt tegen deze aanslag?", opties: JA_NEE, toon: definitief },
-    { id: "bezwaarOntvangst", groep: "Bezwaar en beroep", type: "datum", vraag: "Ontvangstdatum van het bezwaarschrift", toon: (f) => definitief(f) && k(f, "bezwaar") === "ja", na: (a) => (a.bezwaar.tijdig === true ? "Tijdig ingediend." : a.bezwaar.tijdig === false ? "Na het einde van de bezwaartermijn." : "") },
+    { id: "bezwaarOntvangst", groep: "Bezwaar en beroep", type: "datum", vraag: "Ontvangstdatum van het bezwaarschrift", toon: (f, a) => definitief(f, a) && k(f, "bezwaar") === "ja", na: (a) => (a.bezwaar.tijdig === true ? "Tijdig ingediend." : a.bezwaar.tijdig === false ? "Na het einde van de bezwaartermijn." : "") },
     { id: "bezwaarPerPost", groep: "Bezwaar en beroep", type: "keuze", vraag: "Is het bezwaarschrift per post verzonden?", hulp: "Art. 6:9 lid 2 Awb: tijdig als het vóór het einde van de termijn ter post is bezorgd en uiterlijk een week daarna is ontvangen.", opties: JA_NEE, toon: (f, a) => a.bezwaar.gemeld === "ja" && a.bezwaar.ontvangst && a.bezwaarTermijn && a.bezwaar.ontvangst > a.bezwaarTermijn.einde },
     { id: "bezwaarVerzonden", groep: "Bezwaar en beroep", type: "datum", vraag: "Verzenddatum (poststempel)", toon: (f, a) => a.bezwaar.gemeld === "ja" && k(f, "bezwaarPerPost") === "ja" && a.bezwaar.ontvangst > a.bezwaarTermijn?.einde },
     { id: "bijzondereOmstandigheden", groep: "Bezwaar en beroep", type: "keuze", vraag: "Beroept de belastingplichtige zich op bijzondere omstandigheden voor de late indiening?", hulp: "Art. 6:11 Awb: verschoonbare termijnoverschrijding.", opties: JA_NEE, toon: (f, a) => a.bezwaar.tijdig === false },
@@ -124,16 +201,21 @@
     // ── Bijzonderheden (optioneel) ──
     { id: "andereGrond", groep: "Bijzonderheden", type: "keuze", optioneel: true, vraag: "Voert de belastingplichtige ook andere gronden aan dan box 3?", opties: JA_NEE },
     { id: "adviseur", groep: "Bijzonderheden", type: "keuze", optioneel: true, vraag: "Is er een fiscaal dienstverlener of rechtsbijstandverlener?", opties: JA_NEE },
-    { id: "motiveringsbrief", groep: "Bijzonderheden", type: "keuze", optioneel: true, vraag: "Is een motiveringsbrief verstuurd?", opties: JA_NEE, toon: (f) => definitief(f) },
+    { id: "motiveringsbrief", groep: "Bijzonderheden", type: "keuze", optioneel: true, vraag: "Is een motiveringsbrief verstuurd?", opties: JA_NEE, toon: (f, a) => definitief(f, a) },
     { id: "motiveringsbriefDatum", groep: "Bijzonderheden", type: "datum", optioneel: true, vraag: "Dagtekening van de motiveringsbrief", toon: (f) => k(f, "motiveringsbrief") === "ja", na: (a) => (a.motivering?.einde ? `Motiveringstermijn tot en met ${FB.datum.formatteerMetDag(a.motivering.einde)}` : "") },
 
     // ── Correctie (optioneel) ──
     { id: "onherroepelijkCorrectie", groep: "Correctie", type: "datum", optioneel: true, vraag: "Datum van onherroepelijkheid handmatig vaststellen", hulp: "Alleen als de berekende datum niet klopt, bijvoorbeeld door feiten die de tool niet kent. Motivering is verplicht.", toon: definitief },
-    { id: "onherroepelijkMotivering", groep: "Correctie", type: "tekst", optioneel: true, vraag: "Motivering van de correctie", toon: (f) => definitief(f) && FB.datum.isDatum(f.onherroepelijkCorrectie) },
+    { id: "onherroepelijkMotivering", groep: "Correctie", type: "tekst", optioneel: true, vraag: "Motivering van de correctie", toon: (f, a) => definitief(f, a) && FB.datum.isDatum(f.onherroepelijkCorrectie) },
   ];
+
+  // Vraagtekst en opties kunnen afhangen van de antwoorden.
+  const tekstVan = (vraag, f, a) => (typeof vraag.vraag === "function" ? vraag.vraag(f, a) : vraag.vraag);
+  const optiesVan = (vraag, f, a) => (typeof vraag.opties === "function" ? vraag.opties(f, a) : vraag.opties);
 
   function isBeantwoord(f, vraag) {
     const waarde = f[vraag.id];
+    if (vraag.vervallen?.includes(waarde)) return false; // waarde uit een oudere versie van de vragenlijst
     if (vraag.geenOnbekend && waarde === "?") return false; // eerder 'Onbekend' gekozen, optie bestaat niet meer
     return waarde !== undefined && waarde !== null && waarde !== "";
   }
@@ -167,10 +249,14 @@
       const zichtbaar = new Set(VRAGEN.filter((vraag) => !vraag.toon || vraag.toon(schoon, a)).map((vraag) => vraag.id));
       for (const vraag of VRAGEN) {
         if (!zichtbaar.has(vraag.id) && schoon[vraag.id] !== undefined) delete schoon[vraag.id];
+        // Een keuze die niet meer bestaat (bijv. een verwijderd besluit) vervalt.
+        if (zichtbaar.has(vraag.id) && typeof vraag.opties === "function" && schoon[vraag.id] !== undefined
+          && !vraag.opties(schoon, a).some((optie) => optie.waarde === schoon[vraag.id])) delete schoon[vraag.id];
       }
+      // Geregistreerde besluiten (schoon.besluiten) zijn geen antwoord op een vraag en blijven staan.
     }
     return schoon;
   }
 
-  FB.vragen = { VRAGEN, zichtbareVragen, opschonen, isBeantwoord };
+  FB.vragen = { VRAGEN, zichtbareVragen, opschonen, isBeantwoord, tekstVan, optiesVan };
 })(window.FB = window.FB || {});

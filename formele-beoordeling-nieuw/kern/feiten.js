@@ -66,9 +66,24 @@
     };
 
     if (!jaar) mis("jaar", "Belastingjaar");
-    a.aanslag = keuze(f, "aanslag");
-    if (a.aanslag === "onbekend") mis("aanslag", "Soort aanslag (geen, voorlopig of definitief)");
+    // Vraag 3: aanslagstatus. `aanslagStatus` is het gekozen antwoord; `aanslag` de
+    // indeling waarmee de bestaande regels werken (geen / voorlopig / definitief).
+    // Bij een navordering of vermindering bestaat er een oorspronkelijke definitieve
+    // aanslag; een ambtshalve vastgestelde aanslag is een definitieve aanslag.
+    a.aanslagStatus = keuze(f, "aanslag");
+    a.ambtshalveAanslag = a.aanslagStatus === "geen-aangifte" && keuze(f, "ambtshalveAanslag") === "ja";
+    a.aanslag = AANSLAG_INDELING[a.aanslagStatus] || "onbekend";
+    if (a.ambtshalveAanslag) a.aanslag = "definitief";
+    if (a.aanslag === "onbekend") {
+      a.aanslagStatus = "onbekend";
+      mis("aanslag", "Aanslagstatus (vraag 3)");
+    }
     a.definitief = a.aanslag === "definitief";
+    a.verminderingBlok = a.aanslagStatus === "verminderd" || (a.aanslagStatus === "definitief" && keuze(f, "aanslagVerminderd") === "ja");
+    // Is het document volgens de behandelaar gericht tegen een ander besluit dan de
+    // oorspronkelijke definitieve aanslag? Dan wordt het niet als bezwaar tegen die
+    // aanslag gelezen (een navordering of vermindering heropent die termijn niet).
+    a.doelAnderBesluit = FB.besluiten ? FB.besluiten.doelAnderBesluit(f, a.aanslagStatus) : null;
     a.dagtekening = datum(f, "dagtekening");
 
     // Aanvang bezwaartermijn (art. 22j AWR).
@@ -137,15 +152,15 @@
       aanvulling: a.stuk === "aanvulling" ? "ja" : keuze(f, "aanvulling"),
     };
     a.stukBinnenTermijn = null;
-    if (a.definitief && a.heeftStuk && a.stukOntvangst && a.bezwaarTermijn) {
+    if (a.definitief && a.heeftStuk && a.stukOntvangst && a.bezwaarTermijn && !a.doelAnderBesluit) {
       a.stukBinnenTermijn = a.stukOntvangst <= a.bezwaarTermijn.einde;
     }
     const bezwaarGemeld = a.definitief ? keuze(f, "bezwaar") : "nvt";
     const strekking = keuze(f, "stukStrekking");
-    a.vraagStrekking = a.definitief && a.heeftStuk && bezwaarGemeld !== "ja"
+    a.vraagStrekking = a.definitief && a.heeftStuk && bezwaarGemeld !== "ja" && !a.doelAnderBesluit
       && (a.stuk === "brief" || a.stukBinnenTermijn === true);
     a.kwalificatieBezwaar = false;
-    if (a.definitief && a.heeftStuk && bezwaarGemeld !== "ja") {
+    if (a.definitief && a.heeftStuk && bezwaarGemeld !== "ja" && !a.doelAnderBesluit) {
       if (a.stukBinnenTermijn === null && a.stukOntvangst) a.kwalificatieBezwaar = null;
       if (a.stukBinnenTermijn === true) {
         if (strekking === "ja") a.kwalificatieBezwaar = true;
@@ -168,8 +183,8 @@
         b.aanwezig = "ja";
         b.ontvangst = datum(f, "bezwaarOntvangst");
         if (!b.ontvangst) mis("bezwaarOntvangst", "Ontvangstdatum van het bezwaarschrift");
-      } else if (a.stuk === "bezwaar") {
-        // Het ontvangen document is zelf het bezwaarschrift.
+      } else if (a.stuk === "bezwaar" && !a.doelAnderBesluit) {
+        // Het ontvangen document is zelf het bezwaarschrift (tegen deze aanslag).
         b.aanwezig = "ja";
         b.ontvangst = a.document.indiening;
         b.viaDocument = true;
@@ -265,7 +280,7 @@
       // nieuwe document niet automatisch tijdig, en evenmin automatisch te laat.
       if (e.route === "AANVULLING_VERZOEK") kandidaten.push(eerderKandidaat);
       if (e.route === "ONVOLDOENDE") kandidaatOnbekend = true;
-      if (a.definitief && a.heeftStuk && a.kwalificatieBezwaar === false) {
+      if (a.definitief && a.heeftStuk && a.kwalificatieBezwaar === false && !a.doelAnderBesluit) {
         const geldtAlsVerzoek = a.stuk !== "brief" || strekking === "ja";
         if (a.stuk === "brief" && strekking === "onbekend") {
           kandidaatOnbekend = true;
@@ -367,7 +382,87 @@
 
     a.buitenlands = keuze(f, "belastingplicht") === "buitenlands";
     a.termijnoordeel = termijnoordeel(a, f);
+    bepaalAanslaggegevens(f, a, mis);
     return a;
+  }
+
+  // ── Vraag 3: aanslagstatus en aanslaggegevens ─────────────────────────────────
+  const AANSLAG_INDELING = {
+    "geen-aangifte": "geen", aangifte: "geen", geen: "geen", voorlopig: "voorlopig",
+    definitief: "definitief", navordering: "definitief", verminderd: "definitief",
+  };
+  const AANLEIDING = {
+    "uitspraak-bezwaar": "uitspraak op bezwaar", ambtshalve: "ambtshalve vermindering", rechtsherstel: "box 3-rechtsherstel",
+    tegenbewijs: "tegenbewijs werkelijk rendement", rechter: "uitvoering rechterlijke uitspraak", overig: "overige aanleiding",
+  };
+
+  // Besluiten per jaar met hun termijnen (kern/besluiten.js) en de feiten per aanslagstatus.
+  function bepaalAanslaggegevens(f, a, mis) {
+    const s = a.aanslagStatus;
+    const g = { status: s };
+    a.aanslaggegevens = g;
+    if (s === "geen-aangifte") {
+      g.uitgenodigd = keuze(f, "aangifteUitgenodigd");
+      g.ambtshalve = keuze(f, "ambtshalveAanslag");
+      if (g.ambtshalve !== "ja") {
+        g.termijnVerstreken = keuze(f, "aangiftetermijnVerstreken");
+        g.uitstel = keuze(f, "aangifteUitstel");
+      }
+    }
+    if (s === "aangifte") {
+      // Is het ontvangen document de aangifte zelf, dan is de ontvangstdatum bekend.
+      const docIsAangifte = ["aangifte", "gewijzigde-aangifte"].includes(a.documentsoort);
+      g.ontvangst = docIsAangifte ? a.stukOntvangst : datum(f, "aangifteOntvangst");
+      g.ontvangstUitDocument = docIsAangifte;
+      g.gewijzigd = a.documentsoort === "gewijzigde-aangifte" ? "ja" : keuze(f, "gewijzigdeAangifte");
+      g.inBehandeling = keuze(f, "aangifteInBehandeling");
+    }
+    if (s === "voorlopig") {
+      g.dagtekening = datum(f, "voorlopigDagtekening");
+      g.herzien = keuze(f, "voorlopigHerzien");
+      g.herzieningVerzocht = keuze(f, "herzieningVerzocht");
+      g.herzieningBeslist = g.herzieningVerzocht === "ja" ? keuze(f, "herzieningBeslist") : "nvt";
+      g.alsnogDefinitief = keuze(f, "alsnogDefinitief");
+    }
+    if (s === "navordering") {
+      g.dagtekening = datum(f, "navDagtekening");
+      if (!g.dagtekening) mis("navDagtekening", "Dagtekening van de navorderingsaanslag");
+      if (keuze(f, "navLater") === "ja" && !datum(f, "navBekendmaking")) mis("navBekendmaking", "Datum van bekendmaking van de navorderingsaanslag");
+      g.meerdere = keuze(f, "navMeerdere");
+      g.box3 = keuze(f, "navBox3");
+      if (g.box3 === "onbekend") mis("navBox3", "Of de navordering betrekking heeft op box 3");
+      g.bezwaar = keuze(f, "navBezwaar");
+    }
+    if (a.verminderingBlok) {
+      g.verminderingDagtekening = datum(f, "verminderingDagtekening");
+      if (!g.verminderingDagtekening) mis("verminderingDagtekening", "Dagtekening van de verminderingsbeschikking");
+      g.aanleiding = keuze(f, "verminderingAanleiding");
+      g.aanleidingLabel = AANLEIDING[g.aanleiding] || "onbekend";
+      if (g.aanleiding === "onbekend") mis("verminderingAanleiding", "Aanleiding voor de vermindering");
+      g.omvang = keuze(f, "verminderingOmvang");
+      g.geschil = keuze(f, "verminderingGeschil");
+      g.beschikking = keuze(f, "verminderingBeschikking");
+    }
+    g.andere = keuze(f, "andereBesluiten");
+
+    if (!FB.besluiten) {
+      a.besluiten = [];
+      return;
+    }
+    a.besluiten = FB.besluiten.bepaal(f, a);
+    for (const item of a.besluitenOntbreekt) mis(item.id, item.label);
+    a.doelVraag = FB.besluiten.doelVraag(a);
+    a.doel = null;
+    if (a.doelVraag) {
+      const waarde = keuze(f, "doelBesluit");
+      const besluit = waarde.startsWith("b:") ? a.besluiten.find((b) => `b:${b.id}` === waarde && b.telt) : null;
+      a.doel = besluit ? { soort: "besluit", besluit } : { soort: ["meerdere", "geen"].includes(waarde) ? waarde : "onduidelijk" };
+      if (!besluit && !["meerdere", "geen"].includes(waarde)) mis("doelBesluit", "Op welk besluit het ontvangen document betrekking heeft");
+    } else if (a.doelAnderBesluit) {
+      // Alleen een geregistreerd ander besluit dat (nog) geldt.
+      const besluit = a.besluiten.find((b) => b.id === a.doelAnderBesluit && b.telt);
+      if (besluit) a.doel = { soort: "besluit", besluit };
+    }
   }
 
   // ── Eerder verzoek en eerdere procedure (vraag 2, termijnsignalering) ──────────
@@ -734,6 +829,9 @@
       ["verzendDatum", "Verzenddatum document"], ["eldersDatum", "Ontvangst elders"],
       ["beschikkingDagtekening", "Dagtekening beschikking"], ["beschikkingBekendmaking", "Bekendmaking beschikking"],
       ["beschikkingUitspraak", "Uitspraak op bezwaar tegen beschikking"], ["uitnodigingDatum", "Dagtekening uitnodiging"],
+      ["aangifteOntvangst", "Ontvangst aangifte"], ["voorlopigDagtekening", "Dagtekening voorlopige aanslag"],
+      ["navDagtekening", "Dagtekening navorderingsaanslag"], ["navBekendmaking", "Bekendmaking navorderingsaanslag"],
+      ["verminderingDagtekening", "Dagtekening verminderingsbeschikking"],
     ];
     for (const [id, label] of datumVelden) {
       if (f[id] && f[id] !== ONBEKEND && !D.isDatum(f[id])) fout(id, `${label}: ongeldige datum.`);
@@ -768,11 +866,24 @@
     if (e?.uitspraak && e.beschikking?.dagtekening && e.uitspraak < e.beschikking.dagtekening) {
       fout("beschikkingUitspraak", "De uitspraak op bezwaar ligt vóór de dagtekening van de beschikking.");
     }
+    const g = a.aanslaggegevens || {};
+    if (g.ontvangst && !g.ontvangstUitDocument && a.jaar && g.ontvangst < `${a.jaar + 1}-01-01`) {
+      fout("aangifteOntvangst", `Een aangifte over ${a.jaar} kan niet vóór afloop van dat jaar zijn ontvangen.`);
+    }
+    if (g.status === "navordering" && g.dagtekening && a.dagtekening && g.dagtekening < a.dagtekening) {
+      fout("navDagtekening", "De navorderingsaanslag ligt vóór de dagtekening van de oorspronkelijke aanslag.");
+    }
+    if (g.status === "navordering" && FB.feiten.keuze(f, "navLater") === "ja" && D.isDatum(f.navBekendmaking) && g.dagtekening && f.navBekendmaking < g.dagtekening) {
+      fout("navBekendmaking", "De bekendmaking ligt vóór de dagtekening van de navorderingsaanslag.");
+    }
+    if (g.verminderingDagtekening && a.dagtekening && g.verminderingDagtekening < a.dagtekening) {
+      fout("verminderingDagtekening", "De verminderingsbeschikking ligt vóór de dagtekening van de oorspronkelijke aanslag.");
+    }
     if (D.isDatum(f.onherroepelijkCorrectie) && !String(f.onherroepelijkMotivering || "").trim()) {
       fout("onherroepelijkMotivering", "Een handmatige datum van onherroepelijkheid vereist een motivering; de correctie wordt genegeerd.");
     }
     return fouten;
   }
 
-  FB.feiten = { ONBEKEND, KERSTARREST, DOCUMENTSOORTEN, DOCUMENT, keuze, datum, afleiden, valideer, tijdigheid, termijnoordeel };
+  FB.feiten = { AANLEIDING, ONBEKEND, KERSTARREST, DOCUMENTSOORTEN, DOCUMENT, keuze, datum, afleiden, valideer, tijdigheid, termijnoordeel };
 })(window.FB = window.FB || {});

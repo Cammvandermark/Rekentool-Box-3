@@ -58,7 +58,7 @@
     // 3. Aanslagdata
     const onherroepelijkTekst = o.status === "datum" ? `ja, sinds ${fmt(o.vanaf)}` : o.status === "lopend" ? "nee" : o.status === "nvt" ? "n.v.t." : "onbekend";
     delen.push("<h2>3. Relevante aanslagdata</h2><table>"
-      + rij("Soort aanslag", keuzeTekst(f, "aanslag", { geen: "nog geen aanslag", voorlopig: "voorlopige aanslag", definitief: "definitieve aanslag" }), "FEIT")
+      + rij("Aanslagstatus", keuzeTekst(f, "aanslag", { "geen-aangifte": a.ambtshalveAanslag ? "geen aangifte; ambtshalve vastgestelde aanslag" : "nog geen aangifte ingediend", aangifte: "aangifte ingediend, nog geen aanslag", geen: "nog geen aanslag", voorlopig: "alleen voorlopige aanslag", definitief: "definitieve aanslag", navordering: "navorderingsaanslag opgelegd", verminderd: "aanslag reeds verminderd" }), "FEIT")
       + (a.definitief ? rij("Dagtekening", esc(fmt(a.dagtekening)), "FEIT") : "")
       + (a.termijnStartBron === "uitreiking" ? rij("Uitreiking", esc(fmt(a.termijnStart)), "FEIT") : "")
       + (a.bezwaarTermijn ? rij("Einde bezwaartermijn", esc(fmt(a.bezwaarTermijn.einde)) + (a.bezwaarTermijn.verschoven ? ` (${esc(a.bezwaarTermijn.reden)})` : ""), "BEREKEND") : "")
@@ -66,6 +66,12 @@
       + (a.kerst !== "nvt" ? rij("Stand op 24-12-2021", esc({ ja: "onherroepelijk", nee: "niet onherroepelijk", onbekend: "onbekend" }[a.kerst]), "BEREKEND") : "")
       + (a.av ? rij("Vijfjaarstermijn ambtshalve vermindering", `t/m ${esc(fmt(a.av.einde))}`, "BEREKEND") : "")
       + "</table>");
+    // 3a. Besluiten per jaar met afzonderlijke termijnsignalering (vraag 3)
+    const besluiten = (a.besluiten || []).map((b) => rij(
+      `${b.label}${b.kenmerk ? ` (${b.kenmerk})` : ""}`,
+      `dagtekening ${esc(fmt(b.dagtekening))}${b.bekendmaking ? `, bekendgemaakt ${esc(fmt(b.bekendmaking))}` : ""}${b.termijn?.einde ? `; ${b.termijn.soort === "beroep" ? "beroepstermijn" : "bezwaartermijn"} ${esc(fmt(b.termijn.aanvang))} t/m ${esc(fmt(b.termijn.einde))}${b.termijn.verschoven ? " (Algemene termijnenwet)" : ""}` : ""}<br>${esc(b.signaal.tekst)} (${esc(b.signaal.regel)}, voorlopig)`,
+      "BEREKEND"));
+    if (besluiten.length) delen.push(`<h3>Besluiten en termijnsignalering</h3><table>${besluiten.join("")}</table>`);
 
     // 4. Procedureverloop
     const proc = [];

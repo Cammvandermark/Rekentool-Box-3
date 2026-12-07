@@ -135,3 +135,35 @@ details.fb-details[open] > summary { margin-bottom: 10px; }
 /* Achtergrondcontrole ontvangstdatum: één compacte regel onder de vraag */
 .fb-termijn { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 7px; }
 .fb-termijn-grens { color: var(--muted); font-size: 10px; }
+
+/* ── Vraag 3: aanslaggegevens en besluitenregister ── */
+.fb { --oranje: #a24a0b; --oranje-bg: #fdeee2; --grijs: #5b6670; --grijs-bg: #f1f3f5; }
+.fb-status.groen { background: var(--positief-bg); color: var(--positief); border-color: #b9dcc5; }
+.fb-status.groen .icoon { background: var(--positief); }
+.fb-status.oranje { background: var(--oranje-bg); color: var(--oranje); border-color: #f0c9a8; }
+.fb-status.oranje .icoon { background: var(--oranje); }
+.fb-status.geel { background: var(--let-op-bg); color: var(--let-op); border-color: #ecd49b; }
+.fb-status.geel .icoon { background: var(--let-op); }
+.fb-status.grijs { background: var(--grijs-bg); color: var(--grijs); border-color: #d5dadf; }
+.fb-status.grijs .icoon { background: var(--grijs); }
+.fb-gegevens { max-width: 560px; margin-bottom: 4px; }
+.fb-gegevens th[scope="row"] { color: var(--muted); font-weight: 400; text-transform: none; letter-spacing: 0; font-size: 11px; }
+.fb-besluiten-kop { display: flex; align-items: center; gap: 8px; }
+.fb-besluiten-kop .spacer, .fb-besluit-kop .spacer { flex: 1; }
+.fb-besluiten { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+.fb-besluit { padding: 10px 12px; border: 1px solid var(--line); border-radius: 5px; background: white; }
+.fb-besluit.fb-besluit-doel { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.fb-besluit.fb-besluit-telt-niet { opacity: .75; border-style: dashed; }
+.fb-besluit-kop { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 12px; }
+.fb-besluit-signaal { margin-bottom: 8px; }
+.fb-besluit-signaal .fb-status { white-space: normal; }
+.fb-besluit-feiten { margin: 0; }
+.fb-kenmerk, .fb-herkomstlabel { color: var(--muted); font-size: 10px; }
+.fb-herleiding { margin-top: 6px; font-size: 10px; color: var(--muted); }
+.fb-herleiding summary { cursor: pointer; }
+.fb-herleiding p, .fb-herleiding ul { margin: 4px 0; }
+.fb-velden { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px 10px; margin-bottom: 8px; }
+.fb-veld { display: grid; gap: 3px; font-size: 10px; color: var(--muted); }
+.fb-veld select, .fb-veld input { height: 30px; padding: 0 6px; border: 1px solid var(--line); border-radius: 4px; background: white; color: var(--ink); font-size: 11px; }
+.fb-veld small { font-size: 9px; }
+.fb-primair { border-color: var(--accent); color: var(--accent); font-weight: 600; }

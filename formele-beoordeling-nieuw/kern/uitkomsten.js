@@ -13,6 +13,7 @@
     BEROEP_MOGELIJK: { label: "Beroep mogelijk", uitleg: "Uitspraak op bezwaar is gedaan; de beroepstermijn loopt nog.", icoon: "◷", toon: "neutraal" },
     BEROEP_IN_BEHANDELING: { label: "Beroep in behandeling", uitleg: "Er loopt een gerechtelijke procedure.", icoon: "⚖", toon: "neutraal" },
     BEZWAAR_BESCHIKKING: { label: "Bezwaar tegen beschikking ambtshalve vermindering", uitleg: "Het document hoort (mogelijk) bij een bezwaar tegen de beschikking op een eerder verzoek (art. 9.6 lid 5 Wet IB 2001).", icoon: "▶", toon: "neutraal" },
+    BESLUIT_ROUTE: { label: "Route via afzonderlijk besluit", uitleg: "Het document is gericht tegen een ander besluit dan de oorspronkelijke definitieve aanslag (bijv. een navorderingsaanslag of verminderingsbeschikking). Zie de termijnsignalering per besluit; de kwalificatie is voorlopig.", icoon: "▶", toon: "let-op" },
     AMBTSHALVE_BEOORDELING: { label: "Ambtshalve beoordeling", uitleg: "Het verzoek moet worden beoordeeld als verzoek om ambtshalve vermindering (art. 9.6 Wet IB 2001).", icoon: "▶", toon: "neutraal" },
     GEEN_OPEN_PROCEDURE: { label: "Geen open procedure", uitleg: "Aanslag staat vast en er ligt geen verzoek.", icoon: "■", toon: "neutraal" },
     ONZEKER: { label: "Procedure onzeker", uitleg: "De procedure hangt af van een nog te nemen juridisch oordeel.", icoon: "?", toon: "let-op" },

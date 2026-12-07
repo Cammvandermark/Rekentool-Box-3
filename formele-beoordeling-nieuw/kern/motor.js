@@ -18,7 +18,7 @@
 //     reproduceerbaar is.
 
 (function (FB) {
-  const REGELSET_VERSIE = "2026.12-2";
+  const REGELSET_VERSIE = "2026.12-3";
   const ASSEN = ["procedure", "ontvankelijkheid", "inhoudelijk", "vermindering", "toegang"];
   const regels = [];
   const jaren = new Map();

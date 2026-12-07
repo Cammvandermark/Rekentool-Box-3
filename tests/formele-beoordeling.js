@@ -430,17 +430,17 @@
     eq("datum binnen de grens: bedoeling vervallen", terug.nieuwDoel, undefined);
     eq("datum binnen de grens: uitnodiging vervallen", terug.uitnodiging, undefined);
     // Zonder nieuw document staat de vraag op de oude plaats, na aanslag en bezwaar.
-    const geenDoc = { jaar: "2022", belastingplicht: "binnenlands", documentsoort: "geen", aanslag: "definitief", dagtekening: "2023-09-15", uitreikingLater: "nee", bezwaar: "nee" };
+    const geenDoc = { jaar: "2022", belastingplicht: "binnenlands", documentsoort: "geen", aanslag: "definitief", aanslagVerminderd: "nee", andereBesluiten: "nee", dagtekening: "2023-09-15", uitreikingLater: "nee", bezwaar: "nee" };
     const lijst = zicht(geenDoc).lijst.map((item) => item.vraag.id);
     eq("geen document: eerder verzoek na de bezwaarvraag", lijst.indexOf("eerderVerzoek") > lijst.indexOf("bezwaar"), true);
   });
 
   test("Verborgen antwoorden tellen niet mee", (eq) => {
-    const f = { jaar: "2022", aanslag: "geen", dagtekening: "2023-09-15", bezwaar: "ja" };
+    const f = { jaar: "2022", aanslag: "aangifte", dagtekening: "2023-09-15", bezwaar: "ja" };
     const schoon = FB.vragen.opschonen(f);
     eq("dagtekening verwijderd", schoon.dagtekening, undefined);
     eq("bezwaar verwijderd", schoon.bezwaar, undefined);
-    eq("aanslag behouden", schoon.aanslag, "geen");
+    eq("aanslag behouden", schoon.aanslag, "aangifte");
   });
 
   test("Testcasussen doorlopen de vragenlijst volledig", (eq) => {
@@ -449,6 +449,345 @@
       const stap = FB.vragen.zichtbareVragen(schoon, FB.feiten.afleiden(schoon));
       if (!stap.compleet) eq(`${casus.id}: open vraag`, stap.volgende.id, null);
     }
+  });
+
+  // ── Vraag 3: aanslagstatus en aanslaggegevens (A01–A24) ─────────────────────
+  // Fictieve dossiers, belastingjaar 2021 (vijfjaarsgrens 31-12-2026), gesimuleerde
+  // beoordelingsdatum 07-12-2026. Bekendmaking op de dagtekening, tenzij anders vermeld.
+  const P3 = { peildatum: "2026-12-07", jaar: "2021", belastingplicht: "binnenlands" };
+  const DEF = { ...P3, aanslag: "definitief", dagtekening: "2026-10-15", uitreikingLater: "nee", bezwaar: "nee", aanslagVerminderd: "nee", andereBesluiten: "nee" };
+  const DOC = (soort, ontvangst, extra = {}) => ({ documentsoort: soort, stukOntvangst: ontvangst, kanaal: "digitaal", eldersIngediend: "nee", aanvulling: "nee", ...extra });
+  const BZW = (ontvangst, extra = {}) => ({ ...DEF, ...DOC("bezwaarschrift", ontvangst), ...extra });
+  const as3 = (f) => {
+    const r = FB.motor.beoordeel(f);
+    const a = r.afgeleid;
+    return { r, a, regels: r.toegepast.map((t) => t.regel.rule_id), b: (id) => a.besluiten.find((x) => x.id === id), pad: (id) => r.pad.find((p) => p.regel === id)?.tekst || "" };
+  };
+  const zicht3 = (f) => FB.vragen.zichtbareVragen(f, FB.feiten.afleiden(f));
+  const ids3 = (f) => zicht3(f).lijst.map((item) => item.vraag.id);
+  const AFWIJZING = { id: "r1", jaar: 2021, soort: "afwijzing-av", kenmerk: "AV-0001 (fictief)", dagtekening: "2026-11-02", bekendmaking: "", eerderRechtsmiddel: "", procedurestatus: "geen", relatie: "aanslag", bezwaarVatbaar: "" };
+  const alleA = [];
+  const a3 = (label, f) => {
+    const x = as3(f);
+    alleA.push({ label, x });
+    return x;
+  };
+
+  test("A01 — geen aangifte en geen aanslag: aangifte- of aanslagroute onderzoeken", (eq) => {
+    const x = a3("A01", { ...P3, aanslag: "geen-aangifte", aangifteUitgenodigd: "ja", ambtshalveAanslag: "nee", aangiftetermijnVerstreken: "nee", aangifteUitstel: "nee", ...DOC("owr", "2026-11-02") });
+    eq("regel AS-001", x.regels.includes("AS-001"), true);
+    eq("signalering", x.pad("AS-001").includes("binnen de aangifte- of aanslagregeling"), true);
+    eq("procedure", x.r.assen.procedure, "AANSLAGREGELING");
+    eq("geen besluiten", x.a.besluiten.length, 0);
+  });
+
+  test("A02 — aangifte ingediend, geen aanslag: mogelijke verwerking binnen aanslagregeling", (eq) => {
+    const x = a3("A02", { ...P3, aanslag: "aangifte", aangifteOntvangst: "2022-04-20", gewijzigdeAangifte: "nee", aangifteInBehandeling: "ja", ...DOC("owr", "2026-11-02") });
+    eq("regel AS-010", x.regels.includes("AS-010"), true);
+    eq("signalering", x.pad("AS-010").includes("binnen de lopende aanslagregeling"), true);
+    eq("aangiftedatum in de stap", x.pad("AS-010").includes("20-04-2022"), true);
+    // Is het document zelf de aangifte, dan wordt de ontvangstdatum niet opnieuw gevraagd.
+    eq("geen dubbele vraag", ids3({ ...P3, ...DOC("aangifte", "2022-04-20"), aanslag: "aangifte" }).includes("aangifteOntvangst"), false);
+  });
+
+  test("A03 — alleen voorlopige aanslag: herzieningsroute onderzoeken", (eq) => {
+    const x = a3("A03", { ...P3, aanslag: "voorlopig", voorlopigDagtekening: "2022-02-10", voorlopigHerzien: "nee", herzieningVerzocht: "nee", alsnogDefinitief: "nee", andereBesluiten: "nee", ...DOC("bezwaarschrift", "2026-11-02") });
+    eq("regel AS-020", x.regels.includes("AS-020"), true);
+    eq("signalering", x.pad("AS-020").includes("herzieningsroute"), true);
+    eq("geen bezwaartermijn definitieve aanslag", x.a.bezwaarTermijn, null);
+    eq("voorlopige aanslag niet voor bezwaar vatbaar", x.b("voorlopig").signaal.code, "NIET_VATBAAR");
+    eq("geen termijn", x.b("voorlopig").termijn, null);
+  });
+
+  test("A04 — aanslag 15-10-2026, bezwaar 20-11-2026: binnen reguliere bezwaartermijn", (eq) => {
+    const x = a3("A04", BZW("2026-11-20"));
+    const t = x.b("aanslag").termijn;
+    eq("aanvang", t.aanvang, "2026-10-16");
+    eq("uiterste bezwaardatum", t.einde, "2026-11-26");
+    eq("gelijk aan bestaande termijnberekening", t.einde, x.a.bezwaarTermijn.einde);
+    eq("signalering", x.b("aanslag").signaal.code, "BINNEN");
+    eq("kleur", x.b("aanslag").signaal.kleur, "groen");
+    eq("regel AS-031", x.regels.includes("AS-031"), true);
+  });
+
+  test("A05 — bezwaar ontvangen 26-11-2026: binnen reguliere bezwaartermijn (laatste dag)", (eq) => {
+    const x = a3("A05", BZW("2026-11-26"));
+    eq("signalering", x.b("aanslag").signaal.code, "BINNEN");
+    eq("laatste dag", x.b("aanslag").signaal.tekst.includes("laatste dag"), true);
+  });
+
+  test("A06 — bezwaar ontvangen 27-11-2026: reguliere termijn verstreken; uitzonderingen onderzoeken", (eq) => {
+    const x = a3("A06", BZW("2026-11-27"));
+    const s = x.b("aanslag").signaal;
+    eq("signalering", s.code, "VERSTREKEN");
+    eq("kleur", s.kleur, "oranje");
+    eq("verschoonbaarheid onderzoeken", s.tekst.includes("tijdigheid en verschoonbaarheid onderzoeken"), true);
+    eq("binnen vijfjaarsgrens: ambtshalve route", s.tekst.includes("mogelijke ambtshalve route"), true);
+    eq("geen niet-ontvankelijkverklaring", x.r.assen.ontvankelijkheid === "NEE" && x.r.definitief, false);
+  });
+
+  test("A07 — aanslag 15-10-2026, bekendgemaakt 20-10-2026: uiterste bezwaardatum 01-12-2026", (eq) => {
+    const x = a3("A07", { ...DEF, uitreikingLater: "ja", uitreikingDatum: "2026-10-20" });
+    eq("aanvang", x.b("aanslag").termijn.aanvang, "2026-10-21");
+    eq("uiterste datum", x.b("aanslag").termijn.einde, "2026-12-01");
+    eq("vanaf bekendmaking", x.b("aanslag").termijn.startBron, "bekendmaking");
+  });
+
+  test("A08 — ter post 26-11-2026, ontvangen 03-12-2026: tijdig indien toepasselijkheid en verzenddatum vaststaan", (eq) => {
+    const x = a3("A08", BZW("2026-12-03", { kanaal: "post", verzendStatus: "datum", verzendDatum: "2026-11-26", verzendAantoonbaar: "ja" }));
+    const s = x.b("aanslag").signaal;
+    eq("signalering", s.code, "BINNEN_POST");
+    eq("voorwaardelijk", s.tekst.includes("indien terpostbezorging en verzenddatum vaststaan"), true);
+    eq("feiten noemen verzenddatum", s.feiten.some((item) => item.includes("26-11-2026")), true);
+  });
+
+  test("A09 — ter post 26-11-2026, ontvangen 04-12-2026: buiten zevendagenregel; uitzonderingen onderzoeken", (eq) => {
+    const x = a3("A09", BZW("2026-12-04", { kanaal: "post", verzendStatus: "datum", verzendDatum: "2026-11-26", verzendAantoonbaar: "ja" }));
+    eq("signalering", x.b("aanslag").signaal.code, "VERSTREKEN");
+    eq("regel AS-032", x.regels.includes("AS-032"), true);
+  });
+
+  test("A10 — definitieve aanslag met onbekende dagtekening: geen definitieve termijnberekening", (eq) => {
+    const x = a3("A10", BZW("2026-11-20", { dagtekening: "?" }));
+    eq("termijn niet berekend", x.b("aanslag").termijn.ontbreekt, "dagtekening");
+    eq("signalering", x.b("aanslag").signaal.tekst, "Dagtekening onbekend: geen definitieve termijnberekening");
+    eq("regel AS-033", x.regels.includes("AS-033"), true);
+    eq("niet definitief", x.r.definitief, false);
+    eq("dagtekening kent Onbekend", Boolean(FB.vragen.VRAGEN.find((v) => v.id === "dagtekening").geenOnbekend), false);
+  });
+
+  const NAV = { ...P3, aanslag: "navordering", dagtekening: "2023-03-10", uitreikingLater: "nee", bezwaar: "nee", navDagtekening: "2026-10-15", navLater: "nee", navMeerdere: "nee", navBox3: "ja", navBezwaar: "nee", andereBesluiten: "nee" };
+
+  test("A11 — oorspronkelijke aanslag buiten, navorderingsaanslag binnen eigen termijn: afzonderlijke signaleringen", (eq) => {
+    const x = a3("A11", { ...NAV, ...DOC("bezwaarschrift", "2026-11-20"), doelBesluit: "b:navordering" });
+    eq("termijn oorspronkelijke aanslag", x.b("aanslag").termijn.einde, "2023-04-21");
+    eq("termijn navorderingsaanslag", x.b("navordering").termijn.einde, "2026-11-26");
+    eq("oorspronkelijke aanslag: verstreken, niet heropend", x.b("aanslag").signaal.code, "VERSTREKEN_ANDER_BESLUIT");
+    eq("oorspronkelijke aanslag: grijs", x.b("aanslag").signaal.kleur, "grijs");
+    eq("navordering: binnen", x.b("navordering").signaal.code, "BINNEN");
+    eq("bezwaarroute navordering", x.b("navordering").signaal.tekst.includes("bezwaarroute tegen de navorderingsaanslag"), true);
+    eq("document geen bezwaar tegen oorspronkelijke aanslag", x.a.bezwaar.viaDocument, false);
+    eq("regel AS-045", x.regels.includes("AS-045"), true);
+    eq("procedure", x.r.assen.procedure, "BESLUIT_ROUTE");
+    eq("geen heropening", x.pad("AS-040").includes("opent niet automatisch opnieuw de bezwaartermijn"), true);
+    eq("geen conflicten", x.r.conflicten.length, 0);
+    eq("vraag doelBesluit getoond", ids3({ ...NAV, ...DOC("bezwaarschrift", "2026-11-20") }).includes("doelBesluit"), true);
+  });
+
+  test("A12 — navorderingsaanslag zonder box 3-correctie: reikwijdte bezwaar onderzoeken", (eq) => {
+    const x = a3("A12", { ...NAV, navBox3: "nee", ...DOC("bezwaarschrift", "2026-11-20"), doelBesluit: "b:navordering" });
+    eq("regel AS-041", x.regels.includes("AS-041"), true);
+    eq("vaktechnische validatie", x.r.markeringen.includes("VAKTECHNISCHE_VALIDATIE"), true);
+    eq("signalering", x.pad("AS-041").includes("reikwijdte van het mogelijke bezwaar"), true);
+  });
+
+  test("A13 — aanslag eerder verminderd: geen automatische heropening oorspronkelijke bezwaartermijn", (eq) => {
+    const VERM = { ...P3, aanslag: "verminderd", dagtekening: "2023-03-10", uitreikingLater: "nee", bezwaar: "nee", verminderingDagtekening: "2026-10-15", verminderingAanleiding: "ambtshalve", verminderingOmvang: "gedeeltelijk", verminderingGeschil: "nee", verminderingBeschikking: "ja", andereBesluiten: "nee" };
+    const x = a3("A13", { ...VERM, ...DOC("bezwaarschrift", "2026-11-20"), doelBesluit: "b:aanslag" });
+    eq("termijn oorspronkelijke aanslag ongewijzigd", x.b("aanslag").termijn.einde, "2023-04-21");
+    eq("oorspronkelijke aanslag: verstreken", x.b("aanslag").signaal.code, "VERSTREKEN");
+    eq("verminderingsbeschikking eigen termijn", x.b("vermindering").termijn.einde, "2026-11-26");
+    eq("regel AS-050", x.regels.includes("AS-050"), true);
+    eq("tekst", x.pad("AS-050").includes("opent niet automatisch een nieuwe bezwaartermijn tegen de oorspronkelijke aanslag"), true);
+    eq("voorlopig", x.r.markeringen.includes("VOORLOPIG_OORDEEL"), true);
+    // Vatbaarheid onbekend: geen termijn toepassen zonder grondslag.
+    const onbekend = as3({ ...VERM, verminderingAanleiding: "rechter", verminderingBeschikking: "?" });
+    eq("vatbaarheid nader: geen termijn", onbekend.b("vermindering").termijn, null);
+    eq("vatbaarheid nader: signalering", onbekend.b("vermindering").signaal.code, "NADER");
+  });
+
+  test("A14 — eerder ambtshalve verzoek afgewezen: afzonderlijke bezwaartermijn tegen afwijzende beschikking", (eq) => {
+    const x = a3("A14", { ...BZW("2026-12-04"), besluiten: [AFWIJZING], doelBesluit: "b:r1" });
+    eq("termijn afwijzende beschikking", x.b("r1").termijn.einde, "2026-12-14");
+    eq("termijn aanslag apart", x.b("aanslag").termijn.einde, "2026-11-26");
+    eq("beschikking: binnen", x.b("r1").signaal.code, "BINNEN");
+    eq("aanslag: verstreken, niet heropend", x.b("aanslag").signaal.code, "VERSTREKEN_ANDER_BESLUIT");
+    eq("grondslag 9.6 lid 5", x.b("r1").signaal.grondslag.includes("Art. 9.6 lid 5 Wet IB 2001"), true);
+    eq("document gericht tegen beschikking", x.a.doel.besluit.id, "r1");
+  });
+
+  test("A15 — meerdere navorderingsaanslagen: iedere aanslag afzonderlijk registreren", (eq) => {
+    const zonder = a3("A15a", { ...NAV, navMeerdere: "ja" });
+    eq("regel AS-042", zonder.regels.includes("AS-042"), true);
+    eq("registratie ontbreekt", zonder.r.ontbreekt.some((item) => item.id === "besluiten"), true);
+    const nav2 = { id: "n2", jaar: 2021, soort: "navordering", kenmerk: "NAV-2 (fictief)", dagtekening: "2026-09-01", procedurestatus: "geen", relatie: "aanslag" };
+    const met = a3("A15b", { ...NAV, navMeerdere: "ja", besluiten: [nav2] });
+    eq("geen ontbrekende registratie", met.r.ontbreekt.some((item) => item.id === "besluiten"), false);
+    eq("twee navorderingsaanslagen", met.a.besluiten.filter((b) => b.soort === "navordering").length, 2);
+    eq("eigen termijn tweede navordering", met.b("n2").termijn.einde, "2026-10-13");
+    eq("eigen termijn eerste navordering", met.b("navordering").termijn.einde, "2026-11-26");
+  });
+
+  test("A16 — lopend bezwaar tegen definitieve aanslag: mogelijke aanvulling op bestaand bezwaar", (eq) => {
+    const x = a3("A16", { ...DEF, bezwaar: "ja", bezwaarOntvangst: "2026-11-01", bezwaarAfloop: "loopt", ...DOC("algemene-brief", "2026-12-01") });
+    eq("signalering", x.b("aanslag").signaal.code, "LOPEND");
+    eq("tekst", x.b("aanslag").signaal.tekst, "Bezwaar loopt: mogelijke aanvulling op bestaand bezwaar");
+    eq("regel AS-034", x.regels.includes("AS-034"), true);
+    eq("procedure", x.r.assen.procedure, "BEZWAAR_IN_BEHANDELING");
+  });
+
+  test("A17 — aanslagstatus onbekend: dossieronderzoek noodzakelijk", (eq) => {
+    const x = a3("A17", { ...P3, aanslag: "?", ...DOC("owr", "2026-11-02") });
+    eq("regel AS-060", x.regels.includes("AS-060"), true);
+    eq("tekst", x.pad("AS-060"), "Onvoldoende gegevens om de toepasselijke formele behandelroute en termijnen vast te stellen. Aanvullend dossieronderzoek noodzakelijk.");
+    eq("aanvullende informatie", x.r.markeringen.includes("AANVULLENDE_INFORMATIE_NODIG"), true);
+    eq("niet definitief", x.r.definitief, false);
+    eq("Onbekend is een antwoord", zicht3({ ...P3, aanslag: "?", documentsoort: "geen" }).lijst.find((item) => item.vraag.id === "aanslag").beantwoord, true);
+  });
+
+  test("A18 — dagtekening wijzigen: alle afhankelijke termijnen opnieuw berekend", (eq) => {
+    const voor = as3(BZW("2026-11-20"));
+    const na = a3("A18", BZW("2026-11-20", { dagtekening: "2026-10-01" }));
+    eq("vooraf", voor.b("aanslag").termijn.einde, "2026-11-26");
+    eq("daarna", na.b("aanslag").termijn.einde, "2026-11-12");
+    eq("bestaande termijn ook", na.a.bezwaarTermijn.einde, "2026-11-12");
+    eq("signalering opnieuw", na.b("aanslag").signaal.code, "VERSTREKEN");
+    eq("bezwaar opnieuw beoordeeld", na.a.bezwaar.tijdig, false);
+  });
+
+  test("A19 — geregistreerd besluit verwijderen: bijbehorende signaleringen verdwijnen", (eq) => {
+    const met = { ...BZW("2026-12-04"), besluiten: [AFWIJZING], doelBesluit: "b:r1" };
+    const zonder = FB.vragen.opschonen({ ...met, besluiten: [] });
+    eq("verwijzing naar verwijderd besluit vervalt", zonder.doelBesluit, undefined);
+    const x = a3("A19", zonder);
+    eq("besluit weg", x.b("r1"), undefined);
+    eq("geen route via dat besluit", x.regels.includes("AS-045"), false);
+    eq("geen signalering meer over dat besluit", x.r.pad.some((p) => p.tekst.includes("afwijzing ambtshalve verzoek")), false);
+  });
+
+  test("A20 — belastingjaar wijzigen: jaargegevens herladen, onverenigbare besluitgegevens gesignaleerd", (eq) => {
+    const f = FB.vragen.opschonen({ ...BZW("2026-12-04"), besluiten: [AFWIJZING], doelBesluit: "b:r1", jaar: "2022" });
+    const x = a3("A20", f);
+    eq("jaargegevens 2022", x.r.config.jaar, 2022);
+    eq("vijfjaarsgrens herberekend", x.a.av.einde, "2027-12-31");
+    eq("besluit onverenigbaar", x.b("r1").onverenigbaar.length > 0, true);
+    eq("telt niet mee", x.b("r1").telt, false);
+    eq("signaal", x.r.signalen.some((s) => s.regel === "AS-080" && s.tekst.includes("belastingjaar 2021")), true);
+    eq("doelvraag vervalt", f.doelBesluit, undefined);
+  });
+
+  test("A21 — status van definitief naar voorlopig: irrelevante gegevens tellen niet meer mee", (eq) => {
+    const ruw = { ...BZW("2026-11-20"), aanslag: "voorlopig", voorlopigDagtekening: "2022-02-10", voorlopigHerzien: "nee", herzieningVerzocht: "nee", alsnogDefinitief: "nee" };
+    const schoon = FB.vragen.opschonen(ruw);
+    eq("dagtekening definitieve aanslag vervallen", schoon.dagtekening, undefined);
+    eq("bezwaarvraag vervallen", schoon.bezwaar, undefined);
+    eq("vermindering-vraag vervallen", schoon.aanslagVerminderd, undefined);
+    const x = a3("A21", ruw);
+    eq("ook ongeschoond: geen bezwaartermijn", x.a.bezwaarTermijn, null);
+    eq("geen besluit definitieve aanslag", x.b("aanslag"), undefined);
+    eq("uitkomst gelijk met en zonder opschonen", FB.motor.beoordeel(schoon).assen, x.r.assen);
+  });
+
+  test("A22 — meerdere besluiten, document tegen onbekend besluit: nadere juridische kwalificatie", (eq) => {
+    const x = a3("A22", { ...BZW("2026-12-04"), besluiten: [AFWIJZING], doelBesluit: "?" });
+    eq("regel AS-070", x.regels.includes("AS-070"), true);
+    eq("tekst", x.pad("AS-070").includes("Nadere juridische kwalificatie noodzakelijk"), true);
+    eq("juridische controle", x.r.markeringen.includes("JURIDISCHE_CONTROLE_VEREIST"), true);
+    eq("ontbreekt", x.r.ontbreekt.some((item) => item.id === "doelBesluit"), true);
+    eq("per besluit een signalering", x.a.besluiten.filter((b) => b.telt).map((b) => b.signaal.code), ["VERSTREKEN", "BINNEN"]);
+    eq("optie Onduidelijk", FB.vragen.optiesVan(FB.vragen.VRAGEN.find((v) => v.id === "doelBesluit"), {}, { besluiten: [] }).some((o) => o.waarde === "?" && o.label === "Onduidelijk"), true);
+  });
+
+  test("A23 — geen aangifte, wel ambtshalve vastgestelde definitieve aanslag: bezwaarroute onderzoeken", (eq) => {
+    const f = { ...P3, aanslag: "geen-aangifte", aangifteUitgenodigd: "ja", ambtshalveAanslag: "ja", dagtekening: "2026-10-15", uitreikingLater: "nee", bezwaar: "nee", andereBesluiten: "nee", ...DOC("bezwaarschrift", "2026-11-20") };
+    const x = a3("A23", f);
+    eq("als definitieve aanslag geregistreerd", x.a.definitief, true);
+    eq("label", x.b("aanslag").label, "Ambtshalve vastgestelde definitieve aanslag");
+    eq("termijn", x.b("aanslag").termijn.einde, "2026-11-26");
+    eq("signalering", x.b("aanslag").signaal.code, "BINNEN");
+    eq("regel AS-002", x.regels.includes("AS-002"), true);
+    eq("aangiftetermijnvragen niet meer gesteld", ids3(f).includes("aangiftetermijnVerstreken"), false);
+    eq("dagtekeningvraag gesteld", ids3(f).includes("dagtekening"), true);
+  });
+
+  test("A24 — volledig toegewezen ambtshalve verzoek, later OWR: bijzondere box 3-route onderzoeken", (eq) => {
+    const x = a3("A24", { ...T, eerderVerzoekStatus: "toegewezen", nieuwDoel: "anders", stukOntvangst: "2026-09-01" });
+    eq("regel AS-051", x.regels.includes("AS-051"), true);
+    eq("vaktechnische validatie", x.r.markeringen.includes("VAKTECHNISCHE_VALIDATIE"), true);
+    eq("tekst", x.pad("AS-051").includes("bijzondere box 3-route en de bedoeling van het document"), true);
+    const verm = a3("A24b", { ...P3, aanslag: "verminderd", dagtekening: "2023-03-10", uitreikingLater: "nee", bezwaar: "nee", verminderingDagtekening: "2025-06-02", verminderingAanleiding: "ambtshalve", verminderingOmvang: "volledig", verminderingGeschil: "nee", verminderingBeschikking: "ja", ...DOC("owr", "2026-11-02") });
+    eq("ook via vraag 3 (vermindering)", verm.regels.includes("AS-051"), true);
+  });
+
+  // ── Vaktechnische validatie aan de wettekst (07-12-2026) ─────────────────────
+  test("Validatie — verminderingsbeschikking: rechtsmiddel volgt uit de aanleiding (art. 9.6 lid 5 Wet IB, art. 26/26c AWR)", (eq) => {
+    const V = { ...P3, aanslag: "verminderd", dagtekening: "2023-03-10", uitreikingLater: "nee", bezwaar: "nee", verminderingDagtekening: "2026-10-15", verminderingGeschil: "nee", verminderingBeschikking: "?", andereBesluiten: "nee" };
+    const deels = as3({ ...V, verminderingAanleiding: "ambtshalve", verminderingOmvang: "gedeeltelijk" });
+    eq("gedeeltelijk toegewezen: voor bezwaar vatbaar", deels.b("vermindering").vatbaar, "ja");
+    eq("gedeeltelijk: zes weken", deels.b("vermindering").termijn.einde, "2026-11-26");
+    const volledig = as3({ ...V, verminderingAanleiding: "ambtshalve", verminderingOmvang: "volledig" });
+    eq("volledig toegewezen: niet voor bezwaar vatbaar", volledig.b("vermindering").signaal.code, "NIET_VATBAAR");
+    eq("volledig: reden", volledig.b("vermindering").signaal.tekst.includes("art. 9.6 lid 5"), true);
+    const uitspraak = as3({ ...V, verminderingAanleiding: "uitspraak-bezwaar", verminderingOmvang: "gedeeltelijk" });
+    eq("uitspraak op bezwaar: beroepstermijn", uitspraak.b("vermindering").termijn.soort, "beroep");
+    eq("uitspraak: art. 26c AWR", uitspraak.b("vermindering").termijn.grondslag, "art. 26c AWR en art. 6:7 Awb");
+    const expliciet = as3({ ...V, verminderingAanleiding: "ambtshalve", verminderingOmvang: "volledig", verminderingBeschikking: "ja" });
+    eq("uitdrukkelijk antwoord gaat voor", expliciet.b("vermindering").vatbaar, "ja");
+  });
+
+  test("Validatie — box 3-rechtsherstel: niet voor bezwaar vatbaar, verzoek om ambtshalve vermindering (Besluit rechtsherstel box 3)", (eq) => {
+    const x = as3({ ...DEF, besluiten: [{ id: "rh", jaar: 2021, soort: "rechtsherstel", dagtekening: "2026-10-01", procedurestatus: "geen" }] });
+    eq("geen termijn", x.b("rh").termijn, null);
+    eq("signalering", x.b("rh").signaal.code, "NIET_VATBAAR");
+    eq("route", x.b("rh").signaal.tekst.includes("verzoek om ambtshalve vermindering"), true);
+    eq("geen vaktechnische markering", x.r.markeringen.includes("VAKTECHNISCHE_VALIDATIE"), false);
+    const viaVraag = as3({ ...P3, aanslag: "verminderd", dagtekening: "2023-03-10", uitreikingLater: "nee", bezwaar: "nee", verminderingDagtekening: "2026-10-15", verminderingAanleiding: "rechtsherstel", verminderingOmvang: "geen-verzoek", verminderingGeschil: "nee", verminderingBeschikking: "?", andereBesluiten: "nee" });
+    eq("via vraag 3.6", viaVraag.b("vermindering").signaal.code, "NIET_VATBAAR");
+  });
+
+  test("Validatie — afwijzing herzieningsverzoek: bezwaar tot de dagtekening van de definitieve aanslag (art. 9.5 lid 2 Wet IB)", (eq) => {
+    const besluit = { id: "h1", jaar: 2021, soort: "afwijzing-herziening", dagtekening: "2022-05-02", procedurestatus: "geen" };
+    const zonder = as3({ ...P3, aanslag: "voorlopig", voorlopigDagtekening: "2022-02-10", voorlopigHerzien: "nee", herzieningVerzocht: "ja", herzieningBeslist: "ja", alsnogDefinitief: "nee", andereBesluiten: "ja", besluiten: [besluit] });
+    eq("zonder definitieve aanslag: termijn loopt", zonder.b("h1").signaal.code, "LOOPT");
+    eq("geen zes weken", zonder.b("h1").termijn.einde, null);
+    const met = as3({ ...BZW("2026-10-10"), besluiten: [besluit], doelBesluit: "b:h1" });
+    eq("met definitieve aanslag: einde op dagtekening", met.b("h1").termijn.einde, "2026-10-15");
+    eq("document vóór die dagtekening: binnen", met.b("h1").signaal.code, "BINNEN");
+    const laat = as3({ ...BZW("2026-11-20"), besluiten: [besluit], doelBesluit: "b:h1" });
+    eq("document daarna: verstreken", laat.b("h1").signaal.code, "VERSTREKEN");
+  });
+
+  test("Validatie — bronnen art. 16 AWR, 3:41 en 6:8 Awb gelezen", (eq) => {
+    for (const id of ["awr-16", "awb-3:41", "awb-6:8", "besluit-rh-box3"]) eq(`${id} geverifieerd`, FB.bronnen.bron(id).status, "GEVERIFIEERD");
+  });
+
+  test("Vraag 3: geen definitieve negatieve conclusie en geen conflicten in A01–A24", (eq) => {
+    for (const { label, x } of alleA) {
+      const negatief = x.r.assen.vermindering === "VERMINDERING_FORMEEL_NIET_MOGELIJK" || x.r.assen.ontvankelijkheid === "NEE";
+      if (negatief) eq(`${label}: niet definitief`, x.r.definitief, false);
+      eq(`${label}: geen conflicten`, x.r.conflicten.length, 0);
+      eq(`${label}: geen regelfouten`, x.r.fouten.filter((f) => /kon niet worden toegepast/.test(f.melding)), []);
+      for (const b of x.a.besluiten) {
+        if (!b.signaal?.regel || !b.signaal.grondslag.length) eq(`${label}: ${b.id} herleidbaar`, false, true);
+      }
+    }
+  });
+
+  test("Vraag 3: keuzes, vervolgvragen per status en Onbekend", (eq) => {
+    const vraag = FB.vragen.VRAGEN.find((v) => v.id === "aanslag");
+    eq("zeven opties", vraag.opties.map((o) => o.label), ["Nog geen aangifte ingediend", "Aangifte ingediend, nog geen aanslag opgelegd", "Alleen voorlopige aanslag opgelegd", "Definitieve aanslag opgelegd", "Navorderingsaanslag opgelegd", "Aanslag reeds verminderd", "Onbekend"]);
+    const basis = { ...P3, documentsoort: "geen" };
+    eq("3.1", zicht3({ ...basis, aanslag: "geen-aangifte" }).volgende.id, "aangifteUitgenodigd");
+    eq("3.2", zicht3({ ...basis, aanslag: "aangifte" }).volgende.id, "aangifteOntvangst");
+    eq("3.3", zicht3({ ...basis, aanslag: "voorlopig" }).volgende.id, "voorlopigDagtekening");
+    eq("3.4", zicht3({ ...basis, aanslag: "definitief" }).volgende.id, "dagtekening");
+    eq("3.5 oorspronkelijke dagtekening eerst", FB.vragen.tekstVan(FB.vragen.VRAGEN.find((v) => v.id === "dagtekening"), { aanslag: "navordering" }), "Dagtekening van de oorspronkelijke definitieve aanslag");
+    eq("3.5 daarna navordering", zicht3({ ...basis, aanslag: "navordering", dagtekening: "2023-03-10", uitreikingLater: "nee" }).volgende.id, "navDagtekening");
+    eq("3.6", zicht3({ ...basis, aanslag: "verminderd", dagtekening: "2023-03-10", uitreikingLater: "nee" }).volgende.id, "verminderingDagtekening");
+    eq("definitief + verminderd: vervolgvragen 3.6", zicht3({ ...basis, aanslag: "definitief", dagtekening: "2023-03-10", uitreikingLater: "nee", aanslagVerminderd: "ja" }).volgende.id, "verminderingDagtekening");
+    eq("bekendmaking pas na 'ja'", ids3({ ...basis, aanslag: "navordering", dagtekening: "2023-03-10", uitreikingLater: "nee", navDagtekening: "2026-10-15", navLater: "nee" }).includes("navBekendmaking"), false);
+    eq("doelBesluit niet bij één besluit", ids3(BZW("2026-11-20")).includes("doelBesluit"), false);
+    eq("oude waarde 'geen' opnieuw vragen", zicht3({ ...basis, aanslag: "geen" }).volgende.id, "aanslag");
+    const ids = ["aanslag", "aangifteUitgenodigd", "ambtshalveAanslag", "aangiftetermijnVerstreken", "aangifteUitstel", "gewijzigdeAangifte", "aangifteInBehandeling", "voorlopigHerzien", "herzieningVerzocht", "herzieningBeslist", "alsnogDefinitief", "uitreikingLater", "navLater", "navMeerdere", "navBox3", "navBezwaar", "aanslagVerminderd", "verminderingAanleiding", "verminderingOmvang", "verminderingGeschil", "verminderingBeschikking", "andereBesluiten"];
+    for (const id of ids) eq(`${id}: optie Onbekend`, FB.vragen.VRAGEN.find((v) => v.id === id).opties.some((o) => o.waarde === "?"), true);
+    for (const id of ["dagtekening", "uitreikingDatum", "aangifteOntvangst", "voorlopigDagtekening", "navDagtekening", "navBekendmaking", "verminderingDagtekening"]) eq(`${id}: Onbekend toegestaan`, Boolean(FB.vragen.VRAGEN.find((v) => v.id === id).geenOnbekend), false);
+  });
+
+  test("Vraag 3: geen tijdzoneverschuiving rond de wintertijd", (eq) => {
+    // 25-10-2026 eindigt de zomertijd; de termijn mag geen dag verschuiven.
+    eq("dagtekening 15-10-2026", D.zesWekenNa("2026-10-15").einde, "2026-11-26");
+    eq("aanvang", D.plusDagen("2026-10-24", 1), "2026-10-25");
+    eq("over de omschakeling", D.plusDagen("2026-10-25", 1), "2026-10-26");
   });
 
   // ── Rapportage ────────────────────────────────────────────────────────
