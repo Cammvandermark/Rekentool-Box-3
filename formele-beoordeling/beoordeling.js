@@ -846,7 +846,7 @@ function getLegalOutcome(answers) {
     return {
       status: "review",
       message:
-        "Beantwoord vraag 5: stond de aanslag op 24 december 2021 al onherroepelijk vast?",
+        "Beantwoord vraag 7: stond de aanslag op 24 december 2021 al onherroepelijk vast?",
     };
   }
 
