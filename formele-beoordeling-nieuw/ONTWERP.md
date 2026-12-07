@@ -371,6 +371,11 @@ Uitdrukkelijk niet overgeslagen:
 1. *Eerder elders ingediend vóór de dagtekening.* De tool neemt de eerdere datum als indieningsdatum en leest het stuk dan als voorbarig (art. 6:10 Awb). Overslaan geeft hier de gunstiger uitkomst. Vraag: dient art. 6:15 lid 3 Awb alleen de tijdigheid (dan is overslaan juist), of moet de vraag in dit geval toch worden gesteld?
 2. *"Ja, datum onbekend"* bij elders of bekendmaking geeft een markering "aanvullende informatie nodig", ook als het stuk al op de eigen ontvangstdatum tijdig is. Dat is voorzichtigheid van de bestaande logica, geen gevolg van het overslaan. Mogelijke verbetering: het ontbreken van die datum alleen melden als het stuk anders te laat is.
 
+**Nog vaktechnisch te valideren (eigen redenering, niet aan wettekst of bron getoetst).**
+3. *Redenteksten op het scherm en in het rapport* (`SNELLE_REDEN` in ui/vragen.js), met name "een latere bekendmaking verlengt de termijn alleen". Dit is een lezing van art. 22j AWR in samenhang met art. 6:10 Awb; niet afzonderlijk geverifieerd.
+4. *Kerstarrest-voorwaarde.* De aanname dat een latere bekendmaking de stand op 24-12-2021 kan wijzigen, en daarom alleen wordt overgeslagen bij jaar ≥ 2022 of dagtekening na 24-12-2021, is eigen redenering (voorzichtig gekozen), niet vaktechnisch gevalideerd.
+5. *Verzenddatum na de ontvangstdatum* is in de toets als onmogelijke invoer buiten beschouwing gelaten. Eigen oordeel; de tool zelf valideert dit niet als fout.
+
 Stap 2 (een algemene gevoeligheidstoets als functie van de tool zelf) is nog niet gebouwd.
 
 ### 4.8 Verwachte uitkomst testcasussen
