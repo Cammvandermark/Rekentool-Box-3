@@ -1,0 +1,137 @@
+/* Formele beoordeling — aanvullend op styles.css (zelfde kleurtokens). */
+
+.fb { --positief: #1f6b45; --positief-bg: #e8f4ec; --negatief: #a3302a; --negatief-bg: #fbeceb; --let-op: #8a5a00; --let-op-bg: #fdf4e0; --neutraal: #245c76; --neutraal-bg: #edf3f6; }
+
+.fb-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 18px; }
+.fb-toolbar select { height: 32px; max-width: 100%; padding: 0 8px; border: 1px solid var(--line); border-radius: 4px; background: white; color: var(--ink); font-size: 11px; }
+.fb-toolbar .spacer { flex: 1; }
+
+.fb-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; align-items: start; margin-bottom: 18px; }
+.fb-grid > .panel, .fb-sectie { padding: 18px 21px; }
+.fb-sectie { margin-bottom: 18px; }
+.fb-sectie h2, .fb-grid h2 { margin-bottom: 12px; }
+.fb-dossier { position: sticky; top: 12px; }
+
+/* Vragen */
+.fb-groep { margin: 18px 0 8px; color: var(--muted); font-size: 9px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+.fb-groep:first-child { margin-top: 0; }
+.fb-vraag { padding: 10px 12px; margin-bottom: 6px; border: 1px solid var(--line); border-radius: 5px; background: white; }
+.fb-vraag.fb-volgende { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.fb-vraag.fb-ontbreekt { border-left: 3px solid var(--let-op); }
+.fb-vraag.fb-fout { border-left: 3px solid var(--negatief); }
+.fb-vraag-kop { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 7px; font-size: 12px; font-weight: 600; }
+.fb-vraag-kop .fb-optioneel { color: var(--muted); font-size: 10px; font-weight: 400; }
+.fb-vraag-lijst .fb-vraag-kop { justify-content: flex-start; align-items: center; gap: 14px; margin-bottom: 0; }
+.fb-vraag-lijst select { min-width: 130px; height: 32px; padding: 0 8px; border: 1px solid var(--line); border-radius: 4px; background: white; color: var(--ink); font-size: 12px; font-weight: 400; }
+.fb-hulp { margin: -2px 0 7px; color: var(--muted); font-size: 10px; line-height: 1.45; }
+.fb-na { margin-top: 7px; color: var(--accent); font-size: 10px; }
+.fb-na-inline { margin: 0 0 0 4px; font-size: 11px; }
+.fb-melding { margin-top: 7px; font-size: 10px; }
+.fb-melding.fout { color: var(--negatief); }
+.fb-melding.ontbreekt { color: var(--let-op); }
+.fb-datumrij { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fb-datumrij input[type="date"], .fb-vraag input[type="text"] { height: 32px; padding: 0 8px; border: 1px solid var(--line); border-radius: 4px; color: var(--ink); background: white; font-size: 12px; }
+.fb-vraag input[type="text"] { width: 100%; }
+.fb-klein { min-height: 26px; padding: 0 8px; font-size: 10px; }
+.fb-onbekend-label { display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border-radius: 4px; background: var(--let-op-bg); color: var(--let-op); font-size: 11px; }
+.fb-voortgang { margin: 12px 0 0; color: var(--muted); font-size: 10px; }
+
+/* Statussen */
+.fb-status { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border: 1px solid transparent; border-radius: 4px; font-size: 11px; font-weight: 600; line-height: 1.3; }
+.fb-status .icoon { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; font-size: 10px; font-weight: 700; color: white; flex: none; }
+.fb-status.positief { background: var(--positief-bg); color: var(--positief); border-color: #b9dcc5; }
+.fb-status.positief .icoon { background: var(--positief); }
+.fb-status.negatief { background: var(--negatief-bg); color: var(--negatief); border-color: #eebcb8; }
+.fb-status.negatief .icoon { background: var(--negatief); }
+.fb-status.let-op { background: var(--let-op-bg); color: var(--let-op); border-color: #ecd49b; }
+.fb-status.let-op .icoon { background: var(--let-op); }
+.fb-status.neutraal { background: var(--neutraal-bg); color: var(--neutraal); border-color: #c5d6de; }
+.fb-status.neutraal .icoon { background: var(--neutraal); }
+.fb-status.urgent { background: var(--negatief); color: white; }
+.fb-status.urgent .icoon { background: white; color: var(--negatief); }
+
+.fb-feiten { display: grid; grid-template-columns: auto 1fr; gap: 5px 12px; margin: 0 0 14px; font-size: 11px; }
+.fb-feiten dt { color: var(--muted); }
+.fb-feiten dd { margin: 0; font-weight: 600; }
+.fb-feiten dd small { display: block; color: var(--muted); font-weight: 400; }
+.fb-assen { display: grid; gap: 7px; margin-bottom: 12px; }
+.fb-as { display: grid; gap: 3px; }
+.fb-as > span:first-child { color: var(--muted); font-size: 9px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; }
+.fb-markeringen { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 12px; }
+.fb-conclusie { margin: 0; padding: 10px 12px; border-radius: 5px; background: var(--accent-soft); font-size: 12px; line-height: 1.5; }
+
+/* Beslispad */
+.fb-keten { margin: 0 0 14px; padding: 10px 12px; border-radius: 5px; background: #f6f8fa; font-size: 11px; line-height: 1.7; }
+.fb-keten .pijl { color: var(--muted); margin: 0 5px; }
+.fb-pad { margin: 0; padding: 0; list-style: none; counter-reset: stap; }
+.fb-pad > li { position: relative; padding: 0 0 12px 30px; counter-increment: stap; font-size: 12px; line-height: 1.5; }
+.fb-pad > li::before { content: counter(stap); position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: white; font-size: 10px; font-weight: 700; }
+.fb-pad > li:not(:last-child)::after { content: ""; position: absolute; left: 9.5px; top: 22px; bottom: 2px; width: 1px; background: var(--line); }
+.fb-stapkop { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 2px; }
+.fb-regel-id { padding: 1px 6px; border: 1px solid #c5d6de; border-radius: 3px; background: white; color: var(--accent); font: 600 10px/1.5 ui-monospace, Menlo, monospace; cursor: pointer; }
+.fb-herkomst { color: var(--muted); font-size: 9px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; }
+.fb-herkomst.AANNAME { color: var(--let-op); }
+.fb-regeldetail { margin: 6px 0 2px; padding: 8px 10px; border-left: 2px solid #c5d6de; background: #f9fbfc; font-size: 11px; }
+.fb-regeldetail p { margin: 0 0 4px; }
+
+/* Samenvatting en lijsten */
+.fb-blokken { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 22px; }
+.fb-blok h3 { margin: 0 0 6px; font-size: 11px; font-weight: 700; }
+.fb-blok ul { margin: 0; padding-left: 17px; font-size: 11px; line-height: 1.55; }
+.fb-blok p { margin: 0; font-size: 11px; line-height: 1.55; }
+.fb-leeg { color: var(--muted); }
+.fb-signaal { margin: 0 0 6px; padding: 7px 10px; border-radius: 4px; font-size: 11px; line-height: 1.5; }
+.fb-signaal.info { background: var(--neutraal-bg); }
+.fb-signaal.let-op { background: var(--let-op-bg); color: #5e4a1a; }
+.fb-signaal.urgent { background: var(--negatief-bg); color: var(--negatief); font-weight: 600; }
+.fb-afwijking { margin: 0 0 12px; padding: 9px 12px; border: 1px solid #ecd49b; border-radius: 5px; background: var(--let-op-bg); font-size: 11px; }
+
+.fb-owr { display: grid; gap: 10px; }
+.fb-owr-vraag { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 5px; }
+.fb-owr-vraag > b { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 4px; background: var(--accent); color: white; font-size: 12px; }
+.fb-owr-vraag h3 { margin: 0 0 4px; font-size: 12px; }
+.fb-owr-vraag p, .fb-owr-vraag ul { margin: 0; font-size: 11px; line-height: 1.55; }
+.fb-owr-vraag ul { padding-left: 17px; }
+
+.fb-tabel { width: 100%; border-collapse: collapse; font-size: 11px; }
+.fb-tabel th, .fb-tabel td { padding: 7px 8px; border-top: 1px solid #e9edf0; text-align: left; vertical-align: top; }
+.fb-tabel thead th { color: var(--muted); font-size: 9px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; }
+.fb-tabelwrap { overflow-x: auto; }
+.fb-bronstatus { white-space: nowrap; font-size: 9px; font-weight: 700; }
+.fb-bronstatus.GEVERIFIEERD { color: var(--positief); }
+.fb-bronstatus.INHOUD_BEVESTIGD { color: var(--neutraal); }
+.fb-bronstatus.BRON_NIET_GEVERIFIEERD { color: var(--let-op); }
+details.fb-details > summary { cursor: pointer; font-size: 12px; font-weight: 600; }
+details.fb-details[open] > summary { margin-bottom: 10px; }
+
+#fb-rapport { display: none; }
+
+@media (max-width: 900px) {
+  .fb-grid { grid-template-columns: 1fr; }
+  .fb-dossier { position: static; }
+  .fb-blokken { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  .app-shell { width: calc(100% - 32px); }
+}
+
+/* Afdrukken: alleen het rapport */
+@media print {
+  body { background: white; font-size: 10.5pt; }
+  .fb-scherm, .topbar, .breadcrumb, .page-heading, .footer, .control-mode-banner { display: none !important; }
+  #fb-rapport { display: block; }
+  .fb-rapport h1 { font-size: 16pt; margin-bottom: 4pt; }
+  .fb-rapport h2 { margin: 14pt 0 5pt; font-size: 11.5pt; border-bottom: 1px solid #999; padding-bottom: 2pt; break-after: avoid; }
+  .fb-rapport table { width: 100%; border-collapse: collapse; }
+  .fb-rapport th, .fb-rapport td { padding: 3pt 5pt; border-bottom: 1px solid #ddd; text-align: left; vertical-align: top; }
+  .fb-rapport th { width: 32%; font-weight: 600; }
+  .fb-rapport .tag { display: inline-block; margin-right: 4pt; padding: 0 3pt; border: 1px solid #888; border-radius: 2pt; font-size: 7.5pt; text-transform: uppercase; letter-spacing: .3pt; }
+  .fb-rapport .tag.AANNAME { border-style: dashed; }
+  .fb-rapport ul, .fb-rapport ol { margin: 0; padding-left: 14pt; }
+  .fb-rapport li { margin-bottom: 2pt; }
+  .fb-rapport .voorbehoud { margin-top: 14pt; font-size: 8.5pt; color: #444; }
+}
+
+/* Achtergrondcontrole ontvangstdatum: één compacte regel onder de vraag */
+.fb-termijn { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 7px; }
+.fb-termijn-grens { color: var(--muted); font-size: 10px; }

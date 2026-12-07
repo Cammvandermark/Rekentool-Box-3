@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="nl">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f3f5f7">
+    <meta name="description" content="Box 3-rekentool — formele beoordeling (testversie)">
+    <title>Box 3 | Formele beoordeling</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="formele-beoordeling-nieuw/ui/formeel.css?v=2026.12-1">
+    <script src="gedeeld/opslag-modus.js" defer></script>
+    <script src="formele-beoordeling-nieuw/kern/datum.js?v=2026.12-1" defer></script>
+    <script src="formele-beoordeling-nieuw/kern/uitkomsten.js?v=2026.12-1" defer></script>
+    <script src="formele-beoordeling-nieuw/bronnen/bronnen.js?v=2026.12-1" defer></script>
+    <script src="formele-beoordeling-nieuw/kern/feiten.js?v=2026.12-1" defer></script>
+    <script src="formele-beoordeling-nieuw/kern/motor.js?v=2026.12-1" defer></script>
+    <script src="formele-beoordeling-nieuw/kern/owr.js?v=2026.12-1" defer></script>
+    <script src="formele-beoordeling-nieuw/regels/algemeen.js?v=2026.12-1" defer></script>
+    <script src="formele-beoordeling-nieuw/regels/document.js?v=2026.12-1" defer></script>
+    <script src="formele-beoordeling-nieuw/regels/blok-2017-2020.js?v=2026.12-1" defer></script>
+    <script src="formele-beoordeling-nieuw/regels/blok-2021-2022.js?v=2026.12-1" defer></script>
+    <script src="formele-beoordeling-nieuw/regels/blok-2023-2025.js?v=2026.12-1" defer></script>
+    <script src="formele-beoordeling-nieuw/regels/blok-2026.js?v=2026.12-1" defer></script>
+    <script src="formele-beoordeling-nieuw/2017/jaar.js?v=2026.12-1" defer></script>
+    <script src="formele-beoordeling-nieuw/2018/jaar.js?v=2026.12-1" defer></script>
+    <script src="formele-beoordeling-nieuw/2019/jaar.js?v=2026.12-1" defer></script>
+    <script src="formele-beoordeling-nieuw/2020/jaar.js?v=2026.12-1" defer></script>
+    <script src="formele-beoordeling-nieuw/2021/jaar.js?v=2026.12-1" defer></script>
+    <script src="formele-beoordeling-nieuw/2022/jaar.js?v=2026.12-1" defer></script>
+    <script src="formele-beoordeling-nieuw/2023/jaar.js?v=2026.12-1" defer></script>
+    <script src="formele-beoordeling-nieuw/2024/jaar.js?v=2026.12-1" defer></script>
+    <script src="formele-beoordeling-nieuw/2025/jaar.js?v=2026.12-1" defer></script>
+    <script src="formele-beoordeling-nieuw/2026/jaar.js?v=2026.12-1" defer></script>
+    <script src="formele-beoordeling-nieuw/ui/vragen.js?v=2026.12-1" defer></script>
+    <script src="formele-beoordeling-nieuw/ui/rapport.js?v=2026.12-1" defer></script>
+    <script src="formele-beoordeling-nieuw/ui/weergave.js?v=2026.12-1" defer></script>
+  </head>
+  <body>
+    <div class="app-shell fb">
+      <header class="topbar">
+        <a class="brand" href="index.html"><span>BOX 3 <span class="brand-divider">/</span> REKENTOOL</span></a>
+        <span class="topbar-label">FORMELE BEOORDELING</span>
+      </header>
+
+      <main>
+        <nav class="breadcrumb" aria-label="Navigatiepad"><a href="index.html">Stappenplan</a><span aria-hidden="true">/</span><span>Formele beoordeling</span></nav>
+        <div class="page-heading detail-heading">
+          <div>
+            <a class="back-link" href="index.html">← Overzicht</a>
+            <p class="eyebrow">TESTVERSIE — NOG NIET GEKOPPELD AAN DE HOOFDTOOL</p>
+            <h1>Formele beoordeling</h1>
+          </div>
+        </div>
+
+        <div class="fb-scherm">
+
+          <div class="fb-toolbar">
+            <button type="button" class="secondary-button" id="fb-nieuw">Nieuw dossier</button>
+            <span class="spacer"></span>
+            <button type="button" class="secondary-button" id="fb-vastleggen">Beoordeling vastleggen</button>
+            <button type="button" class="secondary-button" id="fb-afdrukken">Rapport afdrukken</button>
+          </div>
+
+          <div class="fb-grid">
+            <section class="panel" aria-label="Vragen">
+              <div id="fb-vragenlijst"></div>
+            </section>
+            <aside class="panel fb-dossier" id="fb-dossier" aria-label="Dossieroverzicht"></aside>
+          </div>
+
+          <section class="panel fb-sectie" id="fb-pad" aria-label="Juridische redenering"></section>
+          <section class="panel fb-sectie" id="fb-samenvatting" aria-label="Samenvatting"></section>
+          <section class="panel fb-sectie" id="fb-owr" aria-label="OWR-beoordeling"></section>
+          <section class="panel fb-sectie" id="fb-regels" aria-label="Toegepaste regels"></section>
+          <section class="panel fb-sectie" id="fb-bronnen" aria-label="Bronnen"></section>
+          <section class="panel fb-sectie" id="fb-vastgelegd" aria-label="Vastgelegde beoordelingen"></section>
+        </div>
+
+        <article id="fb-rapport" aria-hidden="true"></article>
+      </main>
+      <footer class="footer"><span>BOX 3 REKENTOOL</span><span>Formele beoordeling · regelset 2026.12-1</span></footer>
+    </div>
+  </body>
+</html>

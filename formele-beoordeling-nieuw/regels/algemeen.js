@@ -1,0 +1,527 @@
+"use strict";
+
+// Algemene formele regels (alle belastingjaren): aanslagregeling, bezwaar,
+// beroep, kwalificatie van stukken, onherroepelijkheid en ambtshalve
+// vermindering. Jaar- en blokspecifieke regels staan in regels/blok-*.js.
+//
+// De volgorde van de lijst is de volgorde in het beslispad.
+
+(function (FB) {
+  const D = FB.datum;
+  const fmt = D.formatteer;
+  const ALLE = { belastingjaar_vanaf: 2017, belastingjaar_tot: 2099 };
+
+  const lopend = (a, reden) => a.onherroepelijk.status === "lopend" && a.onherroepelijk.lopendReden === reden;
+
+  FB.motor.registreerRegels([
+    // ── Aanslag ────────────────────────────────────────────────────────────
+    {
+      ...ALLE,
+      rule_id: "ALG-004",
+      volgorde: 10,
+      onderwerp: "Soort aanslag onbekend",
+      voorwaarden: ["Niet bekend of er een (voorlopige of definitieve) aanslag is."],
+      uitkomst: "AANVULLENDE_INFORMATIE_NODIG",
+      motivering: "Zonder de soort aanslag is de procedure niet vast te stellen.",
+      als: ({ a }) => a.jaar && a.aanslag === "onbekend",
+      dan: () => ({ procedure: "ONBEKEND", markeringen: ["AANVULLENDE_INFORMATIE_NODIG"] }),
+    },
+    {
+      ...ALLE,
+      rule_id: "ALG-001",
+      volgorde: 10,
+      onderwerp: "Aanslagregeling",
+      voorwaarden: ["Er is nog geen aanslag opgelegd."],
+      juridische_grondslag: ["Art. 5.25 lid 6–8 Wet IB 2001"],
+      bronverwijzingen: ["wib-5.25", "bd-faq-owr"],
+      uitkomst: "AANSLAGREGELING",
+      motivering: "Er is nog geen definitieve aanslag. Een OWR of verzoek wordt betrokken bij het vaststellen van de aanslag; er is nog niets te verminderen.",
+      als: ({ a }) => a.aanslag === "geen",
+      dan: () => ({
+        procedure: "AANSLAGREGELING",
+        ontvankelijkheid: "NVT",
+        inhoudelijk: "MATERIELE_BEOORDELING_MOGELIJK",
+        vermindering: "MOGELIJK",
+        acties: ["Betrek het werkelijk rendement bij het vaststellen van de definitieve aanslag; leg de ontvangstdatum vast."],
+      }),
+    },
+    {
+      ...ALLE,
+      rule_id: "ALG-003",
+      volgorde: 10,
+      onderwerp: "Aanslagtermijn",
+      voorwaarden: ["Nog geen aanslag", "Beoordelingsdatum ligt na drie jaar na afloop van het belastingjaar"],
+      juridische_grondslag: ["Art. 11 lid 3 AWR"],
+      bronverwijzingen: ["awr-11"],
+      uitkomst: "JURIDISCHE_CONTROLE_VEREIST",
+      motivering: "De reguliere aanslagtermijn van drie jaar is verstreken, behoudens verlenging met de duur van uitstel voor de aangifte.",
+      als: ({ a }) => a.aanslag === "geen" && a.peildatum > `${a.jaar + 3}-12-31`,
+      dan: ({ a }) => ({
+        markeringen: ["JURIDISCHE_CONTROLE_VEREIST"],
+        stap: `De reguliere aanslagtermijn (art. 11 lid 3 AWR) liep tot en met ${fmt(`${a.jaar + 3}-12-31`)}, behoudens verlenging door uitstel voor de aangifte. Controleer of nog een aanslag kan worden opgelegd.`,
+      }),
+    },
+    {
+      ...ALLE,
+      rule_id: "ALG-002",
+      volgorde: 10,
+      onderwerp: "Voorlopige aanslag",
+      voorwaarden: ["Er is alleen een voorlopige aanslag."],
+      juridische_grondslag: ["Art. 9.5 Wet IB 2001"],
+      bronverwijzingen: ["wib-9.5"],
+      uitkomst: "AANSLAGREGELING",
+      motivering: "Bij een voorlopige aanslag loopt de aanslagregeling nog. Een voorlopige aanslag is niet voor bezwaar vatbaar; een verzoek om vermindering is een verzoek om herziening.",
+      als: ({ a }) => a.aanslag === "voorlopig",
+      dan: () => ({
+        procedure: "AANSLAGREGELING",
+        ontvankelijkheid: "NVT",
+        inhoudelijk: "MATERIELE_BEOORDELING_MOGELIJK",
+        vermindering: "MOGELIJK",
+        stap: "Er is alleen een voorlopige aanslag. Die is niet voor bezwaar vatbaar (art. 9.5 lid 3 Wet IB 2001). Een verzoek om vermindering is een verzoek om herziening (lid 1); wordt het (deels) afgewezen, dan volgt een voor bezwaar vatbare beschikking, waartegen bezwaar kan tot de dagtekening van de definitieve aanslag (lid 2). Het werkelijk rendement wordt bij de definitieve aanslag betrokken.",
+        acties: ["Behandel het verzoek als verzoek om herziening van de voorlopige aanslag; wijs (deels) af bij voor bezwaar vatbare beschikking (art. 9.5 lid 2 Wet IB 2001). Op een bezwaar tegen die beschikking wordt binnen zes weken na ontvangst beslist (lid 4).", "Betrek het werkelijk rendement bij de definitieve aanslag."],
+      }),
+    },
+
+    // ── Bezwaartermijn ────────────────────────────────────────────────────
+    {
+      ...ALLE,
+      rule_id: "ALG-010",
+      volgorde: 20,
+      onderwerp: "Bezwaartermijn",
+      voorwaarden: ["Definitieve aanslag met bekende dagtekening"],
+      juridische_grondslag: ["Art. 6:7 Awb", "Art. 22j AWR", "Art. 1 Algemene termijnenwet"],
+      bronverwijzingen: ["awb-6:7", "awr-22j", "atw"],
+      uitkomst: "berekend gegeven",
+      motivering: "De bezwaartermijn is zes weken en begint op de dag na de dagtekening (of na de latere uitreiking).",
+      als: ({ a }) => a.definitief && a.bezwaarTermijn,
+      dan: ({ a }) => {
+        const t = a.bezwaarTermijn;
+        const startTekst = a.termijnStartBron === "uitreiking" ? `uitreiking op ${fmt(a.termijnStart)}` : `dagtekening ${fmt(a.termijnStart)}`;
+        let stap = `Bezwaartermijn: zes weken na ${startTekst}, tot en met ${fmt(t.einde)}.`;
+        if (t.verschoven) stap += ` Verlengd door de Algemene termijnenwet (${t.reden}).`;
+        const signalen = [];
+        return { stap, herkomst: "BEREKEND", signalen };
+      },
+    },
+    {
+      ...ALLE,
+      rule_id: "ALG-014",
+      volgorde: 20,
+      onderwerp: "Kwalificatie naar inhoud",
+      voorwaarden: ["Stuk ontvangen binnen de bezwaartermijn", "Stuk richt zich naar inhoud tegen de aanslag", "Geen ander bezwaar"],
+      uitzonderingen: ["De titel van het stuk ('verzoek om herziening', 'OWR') is niet beslissend."],
+      juridische_grondslag: ["Art. 6:5 en 6:6 Awb"],
+      bronverwijzingen: ["awb-6:5", "awb-6:6"],
+      uitkomst: "BEZWAAR_IN_BEHANDELING",
+      motivering: "Een stuk dat binnen de bezwaartermijn is ontvangen en naar inhoud wijziging van de aanslag vraagt, is een bezwaarschrift, ongeacht de titel.",
+      sluitUit: ["ALG-022"],
+      als: ({ a }) => a.bezwaar.viaKwalificatie,
+      dan: ({ a }) => ({
+        procedure: "BEZWAAR_IN_BEHANDELING",
+        ontvankelijkheid: "JA",
+        inhoudelijk: "MATERIELE_BEOORDELING_MOGELIJK",
+        vermindering: "MOGELIJK",
+        stap: `De ontvangen ${a.stukLabel} (${fmt(a.stukOntvangst)}) valt binnen de bezwaartermijn en vraagt naar inhoud om wijziging van de aanslag: behandelen als bezwaarschrift. De titel is niet beslissend.`,
+        acties: ["Registreer het stuk als bezwaarschrift.", "Toets de vereisten van art. 6:5 Awb (naam, adres, dagtekening, omschrijving aanslag, gronden, ondertekening) en bied zo nodig herstel (art. 6:6 Awb)."],
+      }),
+    },
+    {
+      ...ALLE,
+      rule_id: "ALG-015",
+      volgorde: 20,
+      onderwerp: "Kwalificatie niet vast te stellen",
+      voorwaarden: ["Stuk ontvangen", "Niet vast te stellen of het binnen de bezwaartermijn valt of wat de strekking is"],
+      bronverwijzingen: ["awb-6:5"],
+      uitkomst: "AANVULLENDE_INFORMATIE_NODIG",
+      motivering: "Of het stuk als bezwaar of als verzoek om ambtshalve vermindering moet worden behandeld, hangt af van ontbrekende gegevens.",
+      sluitUit: ["ALG-022"],
+      als: ({ a }) => a.definitief && a.heeftStuk && a.kwalificatieBezwaar === null,
+      dan: () => ({ procedure: "ONBEKEND", markeringen: ["AANVULLENDE_INFORMATIE_NODIG"] }),
+    },
+    {
+      ...ALLE,
+      rule_id: "ALG-016",
+      volgorde: 20,
+      onderwerp: "Prematuur bezwaar",
+      voorwaarden: ["Bezwaarschrift ontvangen vóór de dagtekening van de aanslag"],
+      juridische_grondslag: ["Art. 6:10 Awb"],
+      bronverwijzingen: ["awb-6:10"],
+      uitkomst: "JURIDISCHE_CONTROLE_VEREIST",
+      motivering: "Een bezwaar vóór het begin van de termijn is ontvankelijk als het besluit toen al tot stand was gekomen of de indiener dat redelijkerwijs kon menen.",
+      als: ({ a }) => a.bezwaar.prematuur,
+      dan: ({ a }) => ({
+        markeringen: ["JURIDISCHE_CONTROLE_VEREIST"],
+        stap: `Het bezwaarschrift (${fmt(a.bezwaar.ontvangst)}) is ontvangen vóór de dagtekening (${fmt(a.dagtekening)}). Beoordeel art. 6:10 lid 1 Awb: was de aanslag op dat moment al tot stand gekomen, of kon de indiener dat redelijkerwijs menen? De tool behandelt het bezwaar voorlopig als tijdig.`,
+      }),
+    },
+    {
+      ...ALLE,
+      rule_id: "ALG-011",
+      volgorde: 20,
+      onderwerp: "Tijdig bezwaar",
+      voorwaarden: ["Bezwaarschrift ontvangen binnen de termijn, of per post verzonden vóór het einde en uiterlijk een week later ontvangen"],
+      juridische_grondslag: ["Art. 6:9 Awb"],
+      bronverwijzingen: ["awb-6:9"],
+      uitkomst: "bezwaar tijdig",
+      motivering: "Het bezwaar is tijdig ingediend.",
+      als: ({ a }) => a.bezwaar.aanwezig === "ja" && !a.bezwaar.viaKwalificatie && a.bezwaar.tijdig === true && !a.bezwaar.prematuur,
+      dan: ({ a }) => ({
+        stap: a.bezwaar.tijdigViaPost
+          ? `Bezwaarschrift ontvangen op ${fmt(a.bezwaar.ontvangst)}: na de termijn, maar per post verzonden vóór het einde en binnen een week ontvangen, dus tijdig (art. 6:9 lid 2 Awb).`
+          : `Bezwaarschrift ontvangen op ${fmt(a.bezwaar.ontvangst)}: binnen de termijn (art. 6:9 Awb).`,
+        herkomst: "BEREKEND",
+      }),
+    },
+    {
+      ...ALLE,
+      rule_id: "ALG-012",
+      volgorde: 20,
+      onderwerp: "Verschoonbare termijnoverschrijding nog te beoordelen",
+      voorwaarden: ["Bezwaar te laat", "Beroep op bijzondere omstandigheden", "Nog geen oordeel over verschoonbaarheid"],
+      juridische_grondslag: ["Art. 6:11 Awb"],
+      bronverwijzingen: ["awb-6:11", "wib-9.6"],
+      uitkomst: "JURIDISCHE_CONTROLE_VEREIST",
+      motivering: "Of een termijnoverschrijding verschoonbaar is, is een juridisch oordeel over de omstandigheden van het geval en geen rekensom.",
+      sluitUit: ["ALG-040"],
+      als: ({ a }) => a.bezwaar.verschoonbaarheidOpen,
+      dan: ({ a }) => {
+        const avTijdig = a.av && a.bezwaar.ontvangst <= a.av.einde;
+        return {
+          procedure: "ONZEKER",
+          ontvankelijkheid: "ONZEKER",
+          inhoudelijk: "MATERIELE_BEOORDELING_MOGELIJK",
+          vermindering: avTijdig ? "MOGELIJK" : "ONZEKER",
+          markeringen: ["JURIDISCHE_CONTROLE_VEREIST"],
+          stap: `Het bezwaarschrift (${fmt(a.bezwaar.ontvangst)}) is na de termijn ontvangen; de belastingplichtige beroept zich op bijzondere omstandigheden. Verschoonbaar → ontvankelijk bezwaar. Niet verschoonbaar → niet-ontvankelijk, en het stuk wordt aangemerkt als verzoek om ambtshalve vermindering.${avTijdig ? ` Dat verzoek is binnen de vijfjaarstermijn (tot en met ${fmt(a.av.einde)}), dus in beide gevallen staat een inhoudelijke beoordeling open.` : ""}`,
+          acties: ["Beoordeel de aangevoerde omstandigheden aan de hand van art. 6:11 Awb en leg het oordeel vast in de vragenlijst."],
+        };
+      },
+    },
+    {
+      ...ALLE,
+      rule_id: "ALG-013",
+      volgorde: 20,
+      onderwerp: "Te laat bezwaar, niet verschoonbaar",
+      voorwaarden: ["Bezwaar te laat", "Geen verschoonbare termijnoverschrijding"],
+      juridische_grondslag: ["Art. 6:11 Awb", "Art. 9.6 Wet IB 2001"],
+      bronverwijzingen: ["awb-6:11", "wib-9.6"],
+      uitkomst: "bezwaar niet-ontvankelijk; toets als verzoek om ambtshalve vermindering",
+      motivering: "Een te laat bezwaar zonder verschoonbare reden is niet-ontvankelijk, maar wordt daarnaast als verzoek om ambtshalve vermindering behandeld.",
+      als: ({ a }) => a.bezwaar.aanwezig === "ja" && !a.bezwaar.viaKwalificatie && a.bezwaar.tijdig === false && a.bezwaar.ontvankelijk === false,
+      dan: ({ a }) => ({
+        stap: `Het bezwaarschrift (${fmt(a.bezwaar.ontvangst)}) is na het einde van de termijn (${fmt(a.bezwaarTermijn.einde)}) ontvangen en de overschrijding is niet verschoonbaar: niet-ontvankelijk als bezwaar. Het wordt daarnaast aangemerkt als verzoek om ambtshalve vermindering.`,
+        acties: ["Doe uitspraak op bezwaar (niet-ontvankelijk) en neem daarnaast een beschikking op het verzoek om ambtshalve vermindering."],
+      }),
+    },
+
+    // ── Procedurestatus ───────────────────────────────────────────────────
+    {
+      ...ALLE,
+      rule_id: "ALG-024",
+      volgorde: 30,
+      onderwerp: "Handmatige onherroepelijkheid",
+      voorwaarden: ["Datum van onherroepelijkheid handmatig gecorrigeerd met motivering"],
+      uitkomst: "vastgesteld gegeven",
+      motivering: "De gebruiker heeft de berekende datum van onherroepelijkheid gecorrigeerd.",
+      als: ({ a }) => a.onherroepelijk.bron === "handmatig",
+      dan: ({ a }) => {
+        const berekend = a.onherroepelijk.berekend;
+        const berekendTekst = berekend.status === "datum" ? fmt(berekend.vanaf) : berekend.status === "lopend" ? "nog niet onherroepelijk" : "niet te berekenen";
+        return {
+          stap: `Datum van onherroepelijkheid handmatig vastgesteld op ${fmt(a.onherroepelijk.vanaf)} (berekend: ${berekendTekst}). Motivering: ${a.onherroepelijk.motivering}`,
+          herkomst: "FEIT",
+        };
+      },
+    },
+    {
+      ...ALLE,
+      rule_id: "ALG-020",
+      volgorde: 30,
+      onderwerp: "Bezwaar in behandeling",
+      voorwaarden: ["Ontvankelijk bezwaar", "Nog geen uitspraak en niet ingetrokken"],
+      juridische_grondslag: ["Art. 7:11 Awb"],
+      bronverwijzingen: ["awb-7:11"],
+      uitkomst: "BEZWAAR_IN_BEHANDELING",
+      motivering: "Er loopt een bezwaarprocedure; een OWR of aanvullend stuk wordt in die procedure betrokken.",
+      als: ({ a }) => lopend(a, "bezwaar") && !a.bezwaar.viaKwalificatie,
+      dan: () => ({
+        procedure: "BEZWAAR_IN_BEHANDELING",
+        ontvankelijkheid: "JA",
+        inhoudelijk: "MATERIELE_BEOORDELING_MOGELIJK",
+        vermindering: "MOGELIJK",
+        acties: ["Betrek de OWR of het ontvangen stuk bij de heroverweging in bezwaar (art. 7:11 Awb)."],
+      }),
+    },
+    {
+      ...ALLE,
+      rule_id: "ALG-021",
+      volgorde: 30,
+      onderwerp: "Gerechtelijke procedure loopt",
+      voorwaarden: ["Beroep, hoger beroep of cassatie loopt"],
+      juridische_grondslag: ["Art. 26–28 AWR"],
+      bronverwijzingen: ["awr-26-28"],
+      uitkomst: "BEROEP_IN_BEHANDELING",
+      motivering: "Er loopt een gerechtelijke procedure. Stukken worden in die procedure ingebracht; geen zelfstandige vermindering daarnaast.",
+      als: ({ a }) => lopend(a, "beroep"),
+      dan: () => ({
+        procedure: "BEROEP_IN_BEHANDELING",
+        ontvankelijkheid: "NVT",
+        inhoudelijk: "MATERIELE_BEOORDELING_MOGELIJK",
+        vermindering: "MOGELIJK",
+        acties: ["Stem af met de procesbehandelaar; breng de OWR in de gerechtelijke procedure in."],
+      }),
+    },
+    {
+      ...ALLE,
+      rule_id: "ALG-022",
+      volgorde: 30,
+      onderwerp: "Bezwaartermijn loopt",
+      voorwaarden: ["Bezwaartermijn nog niet verstreken", "Geen bezwaar ontvangen"],
+      juridische_grondslag: ["Art. 6:7 Awb", "Art. 22j AWR"],
+      bronverwijzingen: ["awb-6:7", "awr-22j"],
+      uitkomst: "BEZWAAR_MOGELIJK",
+      motivering: "De aanslag staat nog niet vast; bezwaar is nog mogelijk.",
+      als: ({ a }) => lopend(a, "bezwaartermijn"),
+      dan: ({ a }) => ({
+        procedure: "BEZWAAR_MOGELIJK",
+        ontvankelijkheid: "NVT",
+        inhoudelijk: "MATERIELE_BEOORDELING_MOGELIJK",
+        vermindering: "MOGELIJK",
+        stap: `De bezwaartermijn loopt tot en met ${fmt(a.bezwaarTermijn.einde)}; de aanslag staat nog niet vast.`,
+        acties: [`Bezwaar is mogelijk tot en met ${fmt(a.bezwaarTermijn.einde)}.`],
+      }),
+    },
+    {
+      ...ALLE,
+      rule_id: "ALG-023",
+      volgorde: 30,
+      onderwerp: "Beroepstermijn loopt",
+      voorwaarden: ["Uitspraak op bezwaar gedaan", "Beroepstermijn nog niet verstreken", "Geen beroep ingesteld"],
+      juridische_grondslag: ["Art. 6:7 Awb", "Art. 26 AWR"],
+      bronverwijzingen: ["awb-6:7", "awr-26-28"],
+      uitkomst: "BEROEP_MOGELIJK",
+      motivering: "Na de uitspraak op bezwaar loopt de beroepstermijn nog.",
+      als: ({ a }) => lopend(a, "beroepstermijn") && a.beroepTermijn,
+      dan: ({ a }) => ({
+        procedure: "BEROEP_MOGELIJK",
+        ontvankelijkheid: "NVT",
+        inhoudelijk: "MATERIELE_BEOORDELING_MOGELIJK",
+        vermindering: "MOGELIJK",
+        stap: `Uitspraak op bezwaar is gedaan; de beroepstermijn loopt tot en met ${fmt(a.beroepTermijn.einde)}.`,
+      }),
+    },
+    {
+      ...ALLE,
+      rule_id: "ALG-025",
+      volgorde: 30,
+      onderwerp: "Onherroepelijkheid",
+      voorwaarden: ["Alle rechtsmiddeltermijnen verstreken of procedures afgerond"],
+      juridische_grondslag: ["Art. 6:7 Awb", "Art. 22j AWR"],
+      bronverwijzingen: ["awb-6:7", "awr-22j"],
+      uitkomst: "berekend gegeven",
+      motivering: "De aanslag staat onherroepelijk vast.",
+      als: ({ a }) => a.onherroepelijk.status === "datum" && a.onherroepelijk.bron === "berekend",
+      dan: ({ a }) => ({ stap: `De aanslag staat onherroepelijk vast sinds ${fmt(a.onherroepelijk.vanaf)}.`, herkomst: "BEREKEND" }),
+    },
+    {
+      ...ALLE,
+      rule_id: "ALG-040",
+      volgorde: 30,
+      onderwerp: "Onherroepelijkheid niet vast te stellen",
+      voorwaarden: ["Definitieve aanslag", "Feiten om de onherroepelijkheid te bepalen ontbreken"],
+      uitkomst: "AANVULLENDE_INFORMATIE_NODIG",
+      motivering: "Zonder deze gegevens kan niet worden vastgesteld welke procedure openstaat. Ontbrekende informatie wordt niet als 'nee' gelezen.",
+      als: ({ a }) => a.definitief && a.onherroepelijk.status === "onbekend",
+      dan: ({ a }) => {
+        let stap = "Niet vast te stellen of de aanslag onherroepelijk vaststaat; daarvoor ontbreken gegevens.";
+        if (a.av && a.heeftStuk && a.stukOntvangst && a.stukOntvangst <= a.av.einde) {
+          stap += ` Wel staat vast: ook als de aanslag onherroepelijk is, is het stuk ontvangen binnen de vijfjaarstermijn voor ambtshalve vermindering (tot en met ${fmt(a.av.einde)}).`;
+        }
+        return { procedure: "ONBEKEND", ontvankelijkheid: "ONZEKER", inhoudelijk: "ONZEKER", vermindering: "ONZEKER", markeringen: ["AANVULLENDE_INFORMATIE_NODIG"], stap };
+      },
+    },
+
+    // ── Ambtshalve vermindering ──────────────────────────────────────────
+    {
+      ...ALLE,
+      rule_id: "ALG-030",
+      volgorde: 50,
+      onderwerp: "Ambtshalve vermindering — tijdig verzoek",
+      voorwaarden: ["Aanslag onherroepelijk", "Verzoek ontvangen uiterlijk 31 december van het vijfde jaar na het belastingjaar"],
+      uitzonderingen: ["Art. 45aa onderdeel b URIB 2001 (nieuwe jurisprudentie) — per blok getoetst"],
+      juridische_grondslag: ["Art. 9.6 lid 2 en 5 Wet IB 2001", "Art. 45aa URIB 2001"],
+      bronverwijzingen: ["wib-9.6", "urib-45aa", "mvt-36706-3.2"],
+      uitkomst: "AMBTSHALVE_BEOORDELING + MATERIELE_BEOORDELING_MOGELIJK",
+      motivering: "Een verzoek binnen de vijfjaarstermijn wordt inhoudelijk beoordeeld en afgedaan bij voor bezwaar vatbare beschikking.",
+      als: ({ a }) => a.onherroepelijkNu === "ja" && a.av?.tijdig === true,
+      dan: ({ a }) => ({
+        procedure: "AMBTSHALVE_BEOORDELING",
+        ontvankelijkheid: "JA",
+        inhoudelijk: "MATERIELE_BEOORDELING_MOGELIJK",
+        vermindering: "MOGELIJK",
+        stap: `Verzoek om ambtshalve vermindering — ${a.av.verzoek.bron} — ontvangen op ${fmt(a.av.verzoek.datum)}: binnen de vijfjaarstermijn, die loopt tot en met ${fmt(a.av.einde)}.`,
+        acties: ["Beoordeel het verzoek inhoudelijk (materiële module) en neem een voor bezwaar vatbare beschikking (art. 9.6 lid 5 Wet IB 2001)."],
+      }),
+    },
+    {
+      ...ALLE,
+      rule_id: "ALG-031",
+      volgorde: 50,
+      onderwerp: "Ambtshalve vermindering — verzoek te laat",
+      voorwaarden: ["Aanslag onherroepelijk", "Verzoek ontvangen na 31 december van het vijfde jaar na het belastingjaar"],
+      uitzonderingen: ["Geen: de wetgever wil op deze termijn geen uitzonderingen (MvT 36 706, nr. 3, par. 3.2)."],
+      juridische_grondslag: ["Art. 45aa onderdeel a URIB 2001", "Art. 9.6 lid 2 en 5 Wet IB 2001"],
+      bronverwijzingen: ["wib-9.6", "urib-45aa", "mvt-36706-3.2"],
+      uitkomst: "VERMINDERING_FORMEEL_NIET_MOGELIJK",
+      motivering: "Na de vijfjaarstermijn wordt niet ambtshalve verminderd. Termijnoverschrijding is een afwijzingsgrond, geen grond voor niet-ontvankelijkheid.",
+      als: ({ a }) => a.onherroepelijkNu === "ja" && a.av?.tijdig === false,
+      dan: ({ a }) => ({
+        procedure: "AMBTSHALVE_BEOORDELING",
+        ontvankelijkheid: "JA",
+        inhoudelijk: "ALLEEN_INFORMATIEF",
+        vermindering: "VERMINDERING_FORMEEL_NIET_MOGELIJK",
+        stap: `Verzoek om ambtshalve vermindering — ${a.av.verzoek.bron} — ontvangen op ${fmt(a.av.verzoek.datum)}: na het einde van de vijfjaarstermijn (${fmt(a.av.einde)}). Geen ambtshalve vermindering.`,
+        acties: ["Wijs het verzoek af bij voor bezwaar vatbare beschikking; vermeld de termijnoverschrijding als afwijzingsgrond (art. 45aa onderdeel a URIB 2001; art. 9.6 lid 5 Wet IB 2001)."],
+      }),
+    },
+    {
+      ...ALLE,
+      rule_id: "ALG-035",
+      volgorde: 50,
+      onderwerp: "Ambtshalve vermindering — datum verzoek onbekend",
+      voorwaarden: ["Aanslag onherroepelijk", "Verzoek aanwezig, ontvangstdatum of strekking onbekend"],
+      bronverwijzingen: ["wib-9.6"],
+      uitkomst: "AANVULLENDE_INFORMATIE_NODIG",
+      motivering: "Zonder ontvangstdatum is de vijfjaarstermijn niet te toetsen.",
+      als: ({ a }) => a.onherroepelijkNu === "ja" && a.av?.heeftVerzoek && a.av.tijdig === null && !a.av.onderzoek?.length,
+      dan: () => ({
+        procedure: "AMBTSHALVE_BEOORDELING",
+        ontvankelijkheid: "JA",
+        inhoudelijk: "ONZEKER",
+        vermindering: "ONZEKER",
+        markeringen: ["AANVULLENDE_INFORMATIE_NODIG"],
+      }),
+    },
+    {
+      ...ALLE,
+      rule_id: "ALG-032",
+      volgorde: 50,
+      onderwerp: "Geen open procedure",
+      voorwaarden: ["Aanslag onherroepelijk", "Geen verzoek of rechtsmiddel ontvangen"],
+      juridische_grondslag: ["Art. 9.6 Wet IB 2001"],
+      bronverwijzingen: ["wib-9.6", "urib-45aa", "mvt-36706-3.2"],
+      uitkomst: "GEEN_OPEN_PROCEDURE",
+      motivering: "De aanslag staat vast en er ligt geen verzoek.",
+      als: ({ a }) => a.onherroepelijkNu === "ja" && a.av && !a.av.heeftVerzoek,
+      dan: ({ a }) => ({
+        procedure: "GEEN_OPEN_PROCEDURE",
+        ontvankelijkheid: "NVT",
+        inhoudelijk: a.av.verstreken ? "ALLEEN_INFORMATIEF" : "MATERIELE_BEOORDELING_MOGELIJK",
+        vermindering: a.av.verstreken ? "VERMINDERING_FORMEEL_NIET_MOGELIJK" : "MOGELIJK",
+        stap: a.av.verstreken
+          ? `De aanslag staat vast, er ligt geen verzoek en de vijfjaarstermijn is verstreken (${fmt(a.av.einde)}).`
+          : `De aanslag staat vast en er ligt (nog) geen verzoek. Een verzoek om ambtshalve vermindering kan nog worden ingediend tot en met ${fmt(a.av.einde)}.`,
+      }),
+    },
+    {
+      ...ALLE,
+      rule_id: "ALG-034",
+      volgorde: 60,
+      onderwerp: "Termijn ambtshalve vermindering verloopt binnenkort",
+      voorwaarden: ["Vijfjaarstermijn verloopt binnen 60 dagen na de beoordelingsdatum"],
+      bronverwijzingen: ["wib-9.6"],
+      uitkomst: "URGENT",
+      motivering: "De vijfjaarstermijn is een fatale termijn.",
+      als: ({ a }) => a.definitief && a.av && a.av.dagenResterend >= 0 && a.av.dagenResterend <= 60,
+      dan: ({ a }) => ({
+        markeringen: ["URGENT"],
+        stap: null,
+        signalen: [{
+          niveau: "urgent",
+          tekst: a.av.tijdig === true
+            ? `Het verzoek is tijdig. Let op: voor andere verzoeken over ${a.jaar} (bijvoorbeeld van de fiscale partner) eindigt de termijn op ${fmt(a.av.einde)}, over ${a.av.dagenResterend} dagen.`
+            : `De termijn voor een verzoek om ambtshalve vermindering over ${a.jaar} eindigt op ${fmt(a.av.einde)}, over ${a.av.dagenResterend} dagen.`,
+        }],
+      }),
+    },
+    {
+      ...ALLE,
+      rule_id: "ALG-041",
+      volgorde: 60,
+      onderwerp: "Eerder beslist verzoek",
+      voorwaarden: ["Eerder verzoek om ambtshalve vermindering", "Daarop is al beslist"],
+      juridische_grondslag: ["Art. 4:6 Awb"],
+      bronverwijzingen: ["awb-4:6"],
+      uitkomst: "JURIDISCHE_CONTROLE_VEREIST",
+      motivering: "Bij een herhaald verzoek moet worden nagegaan of nieuwe feiten of veranderde omstandigheden zijn aangevoerd.",
+      als: ({ f }) => FB.feiten.keuze(f, "eerderVerzoek") === "ja" && FB.feiten.keuze(f, "eerderVerzoekBeslist") === "ja",
+      dan: () => ({
+        markeringen: ["JURIDISCHE_CONTROLE_VEREIST"],
+        stap: "Op een eerder verzoek over dit jaar is al beslist. Ga na of sprake is van een herhaald verzoek (art. 4:6 Awb) en of tegen die beschikking bezwaar loopt.",
+      }),
+    },
+
+    // ── Bijzonderheden ───────────────────────────────────────────────────
+    {
+      ...ALLE,
+      rule_id: "ALG-050",
+      volgorde: 60,
+      onderwerp: "Buitenlandse belastingplicht",
+      voorwaarden: ["Belastingplichtige woont in het buitenland"],
+      juridische_grondslag: ["Awb en AWR (gelijke formele route)", "Belastingregeling voor het Koninkrijk / belastingverdrag"],
+      bronverwijzingen: ["bd-faq-owr", "brk"],
+      uitkomst: "JURIDISCHE_CONTROLE_VEREIST",
+      motivering: "De formele route (bezwaar, beroep, ambtshalve vermindering) is gelijk; volgens de Belastingdienst geldt bij een buitenlandse woonsituatie hetzelfde formulier. Kwalificatie en verdragsaspecten vragen controle.",
+      als: ({ a }) => a.buitenlands,
+      dan: ({ f }) => ({
+        markeringen: ["JURIDISCHE_CONTROLE_VEREIST"],
+        stap: `Buitenlandse belastingplicht${f.woonland ? ` (${f.woonland})` : ""}: de formele route volgens Awb en AWR is gelijk. Controleer de kwalificatie als buitenlandse belastingplichtige, het bevoegde kantoor en de verdragsaspecten${/cura/i.test(f.woonland || "") ? " (Belastingregeling voor het Koninkrijk)" : ""}.`,
+      }),
+    },
+    {
+      ...ALLE,
+      rule_id: "ALG-051",
+      volgorde: 60,
+      onderwerp: "Andere gronden dan box 3",
+      voorwaarden: ["Belastingplichtige voert ook andere gronden aan"],
+      bronverwijzingen: ["wib-9.6"],
+      uitkomst: "signaal",
+      motivering: "Een box 3-specifieke belemmering geldt niet automatisch voor andere gronden.",
+      als: ({ f }) => FB.feiten.keuze(f, "andereGrond") === "ja",
+      dan: () => ({ stap: null, signalen: [{ niveau: "let-op", tekst: "Er worden ook andere gronden dan box 3 aangevoerd. Beoordeel die afzonderlijk; een box 3-specifieke belemmering geldt daarvoor niet automatisch." }] }),
+    },
+    {
+      ...ALLE,
+      rule_id: "ALG-052",
+      volgorde: 60,
+      onderwerp: "Motiveringstermijn",
+      voorwaarden: ["Motiveringsbrief verstuurd"],
+      bronverwijzingen: ["owr-termijnen-secundair"],
+      uitkomst: "signaal",
+      motivering: "Na een motiveringsbrief geldt in de uitvoeringspraktijk een termijn van twaalf weken.",
+      als: ({ a }) => a.motivering?.einde,
+      dan: ({ a }) => ({
+        stap: null,
+        signalen: [{
+          niveau: a.peildatum > a.motivering.einde ? "let-op" : "info",
+          tekst: `Motiveringstermijn: twaalf weken na ${fmt(a.motivering.datum)}, tot en met ${fmt(a.motivering.einde)}${a.peildatum > a.motivering.einde ? " (verstreken)" : ""}. Bron: uitvoeringspraktijk, niet geverifieerd.`,
+        }],
+      }),
+    },
+    {
+      ...ALLE,
+      rule_id: "ALG-055",
+      volgorde: 60,
+      onderwerp: "OWR in de aanslagregeling",
+      voorwaarden: ["Nog geen definitieve aanslag", "OWR ontvangen"],
+      bronverwijzingen: ["bd-faq-owr", "belastingrente-owr", "awr-30fe"],
+      uitkomst: "signaal",
+      motivering: "In de aanslagregeling geldt na uitnodiging een indieningstermijn.",
+      als: ({ a }) => a.aanslag !== "definitief" && a.stuk === "owr",
+      dan: () => ({
+        stap: null,
+        signalen: [{ niveau: "info", tekst: "Aanslagregeling: de uiterste datum voor de OWR staat in de brief van de Belastingdienst; de definitieve aanslag volgt binnen 24 weken na die brief (40 weken bij een belastingconsulent). Belastingrente wordt alleen vergoed als de OWR is ingediend vóór de vaststelling van de definitieve aanslag (art. 30fe AWR)." }],
+      }),
+    },
+  ]);
+})(window.FB = window.FB || {});
